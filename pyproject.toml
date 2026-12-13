@@ -1,0 +1,21 @@
+[project]
+name = "course-companion"
+version = "0.1.0"
+description = "DAI6 agent project: a course companion that writes practice questions and verifies their answers"
+requires-python = ">=3.11"
+dependencies = [
+    "openai>=1.60",
+    "python-dotenv>=1.0",
+    "numpy>=2.0",
+    "rank-bm25>=0.2.2",
+    "mcp[cli]>=1.2",
+    "mlflow>=3.18.1",
+    "pydantic>=2.14.4",
+]
+
+[dependency-groups]
+dev = ["pytest>=8.0"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+pythonpath = ["."]

@@ -1,0 +1,20 @@
+{"id": "r01", "question": "I was sick during my exam. What do I have to do and by when?", "chunk": "exam-regulations#absence-from-an-exam", "keywords": [["certificate"], ["3 working days", "three working days"]]}
+{"id": "r02", "question": "What does the result code AFW mean?", "chunk": "exam-regulations#absence-from-an-exam", "keywords": [["absent"]]}
+{"id": "r03", "question": "Can I retake the internship in the August retake period?", "chunk": "retake-exams#courses-without-a-retake", "keywords": [["no", "cannot", "can't", "not"]]}
+{"id": "r04", "question": "Do I have to pay for a retake exam?", "chunk": "retake-exams#retake-fee", "keywords": [["free", "no charge", "do not have to pay", "don't have to pay"]]}
+{"id": "r05", "question": "How late can I hand in an assignment, and what does it cost me?", "chunk": "assignments-and-deadlines#late-submission", "keywords": [["24 hours"], ["2 points", "two points"]]}
+{"id": "r06", "question": "My lecturer is fine with giving me two extra days for my project. Is that allowed?", "chunk": "assignments-and-deadlines#extensions", "keywords": [["ombuds"]]}
+{"id": "r07", "question": "Am I allowed to use ChatGPT or a coding agent for my assignments?", "chunk": "academic-integrity-and-ai#generative-ai", "keywords": [["statement", "declare"]]}
+{"id": "r08", "question": "Does Ollama have to be closed during a laptop exam?", "chunk": "exam-regulations#laptop-exams", "keywords": [["fraud"]]}
+{"id": "r09", "question": "How many credits do I need before I can start my internship?", "chunk": "internship#admission", "keywords": [["140"]]}
+{"id": "r10", "question": "How long does the internship take?", "chunk": "internship#duration", "keywords": [["14 weeks", "fourteen weeks"]]}
+{"id": "r11", "question": "What happens if I earn less than half of my credits two years in a row?", "chunk": "ects-and-study-progress#study-progress-rule", "keywords": [["refused", "re-enrol", "not allowed"]]}
+{"id": "r12", "question": "Can a 9/20 be tolerated if my other results are good?", "chunk": "ects-and-study-progress#tolerance", "keywords": [["no", "not", "does not exist"]]}
+{"id": "r13", "question": "How is the diploma grade calculated?", "chunk": "ects-and-study-progress#graduation", "keywords": [["weighted"]]}
+{"id": "r14", "question": "What average do I need for great distinction?", "chunk": "grading#grade-descriptions", "keywords": [["16"]]}
+{"id": "r15", "question": "I disagree with my score and talked to the lecturer already. What now?", "chunk": "grading#appeals", "keywords": [["exam board"], ["7 calendar days", "seven calendar days", "7 days"]]}
+{"id": "r16", "question": "Can our team book a meeting room for a whole afternoon?", "chunk": "rooms-and-it#booking-a-room", "keywords": [["2 hours", "two hours"]]}
+{"id": "r17", "question": "How do I get access to the GPU server for my project?", "chunk": "rooms-and-it#gpu-server", "keywords": [["helpdesk"], ["lecturer"]]}
+{"id": "r18", "question": "I play basketball at top level. Can I get extra time during exams?", "chunk": "special-status#possible-accommodations", "keywords": [["special status"], ["one third", "1/3", "a third"]]}
+{"id": "r19", "question": "What is the deadline to apply for a special status in the first semester?", "chunk": "special-status#deadline", "keywords": [["15 october"]]}
+{"id": "r20", "question": "How much tuition do I pay for a study contract of 60 credits?", "chunk": "tuition-and-enrolment#tuition-fee", "keywords": [["1040", "1,040", "1.040"]]}

@@ -1,0 +1,100 @@
+"""Hybrid retrieval over the study regulations (from workshop 2 and 3).
+
+Each '## section' of a regulation is one chunk. Dense (embeddings), sparse (BM25) and hybrid
+(reciprocal rank fusion) rankings are available; hybrid is the default for the agent.
+"""
+
+import hashlib
+import json
+import re
+from dataclasses import dataclass
+from pathlib import Path
+
+import numpy as np
+from rank_bm25 import BM25Okapi
+
+from companion.llm import EMBED_MODEL, get_client
+
+DOCS = Path(__file__).parent.parent / "data" / "docs"
+
+
+@dataclass
+class Chunk:
+    id: str        # "retake-exams#courses-without-a-retake"
+    doc: str       # "Retake exams"
+    heading: str   # "Courses without a retake"
+    text: str
+
+
+def slug(text: str) -> str:
+    return re.sub(r"[^a-z0-9]+", "-", text.lower()).strip("-")
+
+
+def load_chunks(folder: Path = DOCS) -> list[Chunk]:
+    """One chunk per '## section'. The document title stays with every chunk, so a chunk
+    that says 'It lasts 14 weeks' still says what lasts 14 weeks."""
+    chunks = []
+    for path in sorted(folder.glob("*.md")):
+        md = path.read_text(encoding="utf-8")
+        title = md.splitlines()[0].lstrip("# ").strip()
+        for section in re.split(r"\n(?=## )", md)[1:]:
+            heading, _, body = section.partition("\n")
+            heading = heading.lstrip("# ").strip()
+            chunks.append(Chunk(f"{path.stem}#{slug(heading)}", title, heading, body.strip()))
+    return chunks
+
+
+def tokenize(text: str) -> list[str]:
+    return re.findall(r"[a-z0-9]+", text.lower())
+
+
+class Retriever:
+    def __init__(self, chunks: list[Chunk], client=None, cache_path: Path | None = None):
+        self.chunks = chunks
+        self.client = client or get_client()
+        self.cache_path = cache_path
+        self.texts = [f"{c.doc} - {c.heading}\n{c.text}" for c in chunks]
+        self.bm25 = BM25Okapi([tokenize(t) for t in self.texts])
+        self.vectors = self._normalise(self._embed(self.texts, cache=True))
+
+    # ---- dense ---------------------------------------------------------------------------
+    def _embed(self, texts: list[str], cache: bool = False) -> np.ndarray:
+        use_cache = cache and self.cache_path is not None
+        store = json.loads(self.cache_path.read_text()) if use_cache and self.cache_path.exists() else {}
+        key = lambda t: hashlib.sha1(f"{EMBED_MODEL}|{t}".encode()).hexdigest()
+        missing = [t for t in texts if key(t) not in store]
+        if missing:
+            response = self.client.embeddings.create(model=EMBED_MODEL, input=missing)
+            for t, d in zip(missing, response.data):
+                store[key(t)] = d.embedding
+            if use_cache:
+                self.cache_path.write_text(json.dumps(store))
+        return np.array([store[key(t)] for t in texts], dtype=float)
+
+    @staticmethod
+    def _normalise(m: np.ndarray) -> np.ndarray:
+        return m / np.clip(np.linalg.norm(m, axis=1, keepdims=True), 1e-9, None)
+
+    def dense(self, query: str, k: int = 5) -> list[int]:
+        q = self._normalise(self._embed([query]))[0]
+        return list(np.argsort(-(self.vectors @ q))[:k])
+
+    # ---- sparse --------------------------------------------------------------------------
+    def sparse(self, query: str, k: int = 5) -> list[int]:
+        scores = self.bm25.get_scores(tokenize(query))
+        return list(np.argsort(-scores)[:k])
+
+    # ---- hybrid: reciprocal rank fusion ---------------------------------------------------
+    def hybrid(self, query: str, k: int = 5, depth: int = 20, rrf_k: int = 60) -> list[int]:
+        """score(chunk) = sum over rankings of 1 / (rrf_k + rank). Ranks are fused, not scores,
+        so BM25 scores and cosine similarities never need to be on the same scale."""
+        fused: dict[int, float] = {}
+        for ranking in (self.dense(query, depth), self.sparse(query, depth)):
+            for rank, idx in enumerate(ranking, start=1):
+                fused[idx] = fused.get(idx, 0.0) + 1.0 / (rrf_k + rank)
+        return sorted(fused, key=fused.get, reverse=True)[:k]
+
+    def search(self, query: str, k: int = 4, mode: str = "hybrid") -> list[dict]:
+        idx = getattr(self, mode)(query, k)
+        return [{"id": self.chunks[i].id, "source": f"{self.chunks[i].doc} > {self.chunks[i].heading}",
+                 "text": self.chunks[i].text} for i in idx]

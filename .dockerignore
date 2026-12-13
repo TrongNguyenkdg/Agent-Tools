@@ -1,0 +1,8 @@
+.env
+.venv
+.pytest_cache
+.embeddings.json
+mlflow.db
+eval_results.json
+__pycache__
+.git

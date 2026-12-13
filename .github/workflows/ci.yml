@@ -1,0 +1,14 @@
+name: ci
+
+on: [push, pull_request]
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: astral-sh/setup-uv@v5
+      - name: Install dependencies from the lock file
+        run: uv sync --frozen --all-groups
+      - name: Run the tests (no model server needed)
+        run: uv run pytest

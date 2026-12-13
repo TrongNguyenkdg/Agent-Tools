@@ -1,0 +1,10 @@
+[
+  {"room": "A.115", "seats": 40, "type": "classroom"},
+  {"room": "A.301", "seats": 120, "type": "auditorium"},
+  {"room": "B.105", "seats": 30, "type": "computer lab"},
+  {"room": "B.204", "seats": 36, "type": "computer lab"},
+  {"room": "C.012", "seats": 24, "type": "computer lab"},
+  {"room": "C.110", "seats": 50, "type": "project room"},
+  {"room": "D.001", "seats": 8, "type": "meeting room"},
+  {"room": "D.002", "seats": 6, "type": "meeting room"}
+]
