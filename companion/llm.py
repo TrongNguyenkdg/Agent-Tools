@@ -12,6 +12,8 @@ load_dotenv()
 BASE_URL = os.getenv("LLM_BASE_URL", "http://localhost:11434/v1")
 API_KEY = os.getenv("LLM_API_KEY", "ollama")
 MODEL = os.getenv("LLM_MODEL", "qwen3:8b")
+# Use a different judge when possible. The same model can repeat the writer's mistake.
+JUDGE_MODEL = os.getenv("JUDGE_MODEL", MODEL)
 EMBED_MODEL = os.getenv("EMBED_MODEL", "nomic-embed-text")
 
 

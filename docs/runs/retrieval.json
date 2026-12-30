@@ -1,0 +1,66 @@
+{
+  "bank (used for tuning)": {
+    "BM25, before": {
+      "questions": 261,
+      "hit_at_1": 164,
+      "hit_at_4": 225,
+      "mrr_at_10": 0.733
+    },
+    "BM25": {
+      "questions": 261,
+      "hit_at_1": 170,
+      "hit_at_4": 231,
+      "mrr_at_10": 0.76
+    },
+    "Embeddings": {
+      "questions": 261,
+      "hit_at_1": 156,
+      "hit_at_4": 214,
+      "mrr_at_10": 0.707
+    },
+    "Hybrid, before": {
+      "questions": 261,
+      "hit_at_1": 179,
+      "hit_at_4": 232,
+      "mrr_at_10": 0.786
+    },
+    "Hybrid": {
+      "questions": 261,
+      "hit_at_1": 186,
+      "hit_at_4": 237,
+      "mrr_at_10": 0.803
+    }
+  },
+  "cases (held out)": {
+    "BM25, before": {
+      "questions": 28,
+      "hit_at_1": 10,
+      "hit_at_4": 21,
+      "mrr_at_10": 0.534
+    },
+    "BM25": {
+      "questions": 28,
+      "hit_at_1": 11,
+      "hit_at_4": 23,
+      "mrr_at_10": 0.614
+    },
+    "Embeddings": {
+      "questions": 28,
+      "hit_at_1": 20,
+      "hit_at_4": 24,
+      "mrr_at_10": 0.788
+    },
+    "Hybrid, before": {
+      "questions": 28,
+      "hit_at_1": 16,
+      "hit_at_4": 23,
+      "mrr_at_10": 0.698
+    },
+    "Hybrid": {
+      "questions": 28,
+      "hit_at_1": 19,
+      "hit_at_4": 25,
+      "mrr_at_10": 0.779
+    }
+  }
+}

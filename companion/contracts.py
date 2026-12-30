@@ -46,6 +46,14 @@ class Question(BaseModel):
     section_id: str = Field(min_length=3)
 
 
+class Verdict(BaseModel):
+    """The judge's opinion of one question and answer pair, kept apart from the code grades."""
+
+    answerable: bool
+    correct: bool
+    reason: str = Field(max_length=600)
+
+
 class Verification(BaseModel):
     """Keep the independent decision and its cost together for the agent and evaluator."""
 

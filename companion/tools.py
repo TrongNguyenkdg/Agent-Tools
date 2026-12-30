@@ -4,7 +4,6 @@ The MCP server exposes them (companion/mcp_server.py). Each docstring is what th
 to decide when to call a tool. Mistakes the model can fix raise ToolError with a helpful message.
 """
 
-import re
 from pathlib import Path
 
 from pydantic import ValidationError
@@ -81,9 +80,6 @@ def search_material(query: str, k: int = 4) -> list[SectionHit]:
     """Search the DAI6 lectures by topic. Return slide IDs, lecture titles and slide text."""
     if not query.strip():
         raise ToolError("The query is empty. Give a topic such as 'hybrid search'.")
-    # The full term brings the definition slide above slides that only mention MCP.
-    if re.fullmatch(r"(?:explain\s+|what is\s+)?mcp\??", query.strip(), re.IGNORECASE):
-        query = "Model Context Protocol (MCP)"
     # A warm index charges only the query. A cold index also counts its build.
     if _lecture_retriever is not None:
         _lecture_retriever.embedding_tokens = 0

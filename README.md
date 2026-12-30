@@ -38,9 +38,31 @@ Try `Explain Devops`. [MLOps slide 6](data/lectures/mlops.md#slide-6) compares s
 uv run --locked python -m companion.evaluate --course
 ```
 
-The [22 cases](data/lecture_cases.jsonl) include two attack requests. The evaluator runs each approach three times per case. The agent generates fresh questions without the bank. The single-prompt baseline gets the reference slides listed in each case automatically. This gives it the correct source in advance.
+The [30 cases](data/lecture_cases.jsonl) cover the agents, LLM, MLOps and recommender decks and include two attack requests. The evaluator runs each approach three times per case. The agent generates fresh questions without the bank. The single-prompt baseline searches once with the student's request and receives the same number of slides as one agent search. Neither approach is told which slide holds the answer.
 
-The code checks the cited slide, quotation, topic, reference fact and forbidden text. The verifier rejection rate divides rejected questions by completed verification decisions. The separate LLM judge still needs calibration on at least 10 hand-labelled examples before use. The full course evaluation is pending.
+The code checks the cited slide, quotation, topic, reference fact and forbidden text. The verifier rejection rate divides rejected questions by completed verification decisions. The LLM judge is a separate opinion and never changes a pass or a fail.
+
+### Calibrate the judge by hand
+
+The [labelling sheet](data/judge_labels.csv) holds 24 pairs in random order. Some contain planted mistakes. Open it in Excel. Each student fills in their own two columns with `y` or `n`, without discussing the pairs first and before opening `data/judge_sample.jsonl` or `docs/runs/judge_check.jsonl`, which reveal the answers.
+
+- **answerable**: the slide contains what you need to answer the question.
+- **correct**: the answer is right according to the slide and answers this question.
+
+```bash
+uv run --locked python -m companion.judge score
+uv run --locked python -m companion.judge rows docs/runs/lecture_rows.jsonl
+```
+
+`score` compares the judge with the labels you both agree on and needs at least 10. It also counts the bad pairs the judge approved. `rows` judges the questions from an evaluation. Report the two results together. `python -m companion.judge check` repeats the judge and verifier calls on the sample. Set `JUDGE_MODEL` in `.env` to use a different model from the writer.
+
+### Measure retrieval
+
+```bash
+uv run --locked python -m companion.retrieval_eval
+```
+
+The command compares BM25, embeddings and hybrid search, before and after question words were removed from the BM25 query. The bank questions guided that choice. The evaluation cases check it on other questions. See the [saved results](docs/runs/retrieval.json).
 
 ## View the saved workshop results
 
@@ -113,7 +135,7 @@ uv run --locked pytest -q
 uv run --locked python -m tests.smoke
 ```
 
-The smoke check uses scripted replies with real MCP and MLflow. It checks a successful question, a blocked injection and a model failure. It reads all three traces back from SQLite. The files in `smoke-results/` are synthetic test evidence.
+The smoke check uses scripted replies with real MCP and MLflow. It checks a successful question, a blocked injection and a model failure for the workshop, then a confirmed and a rejected draft for the lectures. It reads all five traces back from SQLite. The files in `smoke-results/` are synthetic test evidence.
 
 ## Evaluate the workshop regulations
 
@@ -155,7 +177,13 @@ The default command runs the agent once on each of the first two cases. The eval
 
 The verified run withheld the retake-fee draft (`c01`) and accepted the internship answer (`c02`). A failed case is a grading result. MLflow may warn that Git metadata is unavailable in the image. Check the saved rows and trace IDs to confirm the run.
 
-Repeating the command resumes the same experiment. To run both cases again, append `python -m companion.evaluate --mode agent --k 1 --limit 2 --fresh` after the image name.
+The image leaves out the lecture slides so that a shared image cannot distribute them. To use the lectures in the container, mount them from your checkout.
+
+```bash
+docker run --rm -v "./data:/app/data:ro" -v "./.lecture-embeddings.json:/app/.lecture-embeddings.json:ro" -e LLM_BASE_URL=http://host.docker.internal:11434/v1 course-companion python -m companion.agent "Explain mcp"
+```
+
+Repeating the evaluation command resumes the same experiment. To run both cases again, append `python -m companion.evaluate --mode agent --k 1 --limit 2 --fresh` after the image name.
 
 ## CI and delivery
 

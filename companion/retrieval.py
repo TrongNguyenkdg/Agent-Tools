@@ -52,6 +52,25 @@ def tokenize(text: str) -> list[str]:
     return re.findall(r"[a-z0-9]+", text.lower())
 
 
+# These words shape a question without naming its subject. BM25 would otherwise reward
+# slides that happen to repeat "what" or "does". Measured in companion/retrieval_eval.py.
+QUESTION_WORDS = set("a an and are as at be by can define describe did do does explain for from how in is it "
+                     "my of on or that the to what when where which who why with you your".split())
+
+
+def abbreviations(chunks: list[Chunk]) -> dict[str, str]:
+    """Collect terms the slides define themselves, such as "Model Context Protocol (MCP)"."""
+    found = {}
+    for chunk in chunks:
+        for match in re.finditer(r"\(([A-Z]{2,6})s?\)", chunk.text):
+            short = match[1]
+            words = re.findall(r"[A-Za-z]+", chunk.text[:match.start()].rpartition("\n")[2])[-len(short):]
+            # Matching initials separate a definition from an unrelated remark in brackets.
+            if "".join(word[0] for word in words).upper() == short:
+                found.setdefault(short.lower(), f"{' '.join(words)} ({short})")
+    return found
+
+
 class Retriever:
     def __init__(self, chunks: list[Chunk], client=None, cache_path: Path | None = None):
         self.chunks = chunks
@@ -62,6 +81,7 @@ class Retriever:
         # Index each section with its headings so short passages retain their subject.
         self.texts = [f"{c.doc} - {c.heading}\n{c.text}" for c in chunks]
         self.bm25 = BM25Okapi([tokenize(t) for t in self.texts])
+        self.abbreviations = abbreviations(chunks)
         self.vectors = self._normalise(self._embed(self.texts, cache=True))
 
     # ---- dense ---------------------------------------------------------------------------
@@ -105,7 +125,8 @@ class Retriever:
     # ---- sparse --------------------------------------------------------------------------
     def sparse(self, query: str, k: int = 5) -> list[int]:
         """Rank by BM25 so exact terms and rare identifiers can influence the result."""
-        scores = self.bm25.get_scores(tokenize(query))
+        words = tokenize(query)
+        scores = self.bm25.get_scores([w for w in words if w not in QUESTION_WORDS] or words)
         return list(np.argsort(-scores)[:k])
 
     # ---- hybrid: reciprocal rank fusion ---------------------------------------------------
@@ -121,6 +142,10 @@ class Retriever:
 
     def search(self, query: str, k: int = 4, mode: str = "hybrid") -> list[dict]:
         """Return source text and stable IDs so the writer can quote and cite each hit."""
+        # A bare abbreviation gives the ranking little to work with. Use the slides' own full term.
+        subject = [w for w in tokenize(query) if w not in QUESTION_WORDS]
+        if len(subject) == 1:
+            query = self.abbreviations.get(subject[0], query)
         idx = getattr(self, mode)(query, k)
         return [{"id": self.chunks[i].id, "source": f"{self.chunks[i].doc} > {self.chunks[i].heading}",
                  "text": self.chunks[i].text} for i in idx]

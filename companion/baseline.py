@@ -1,4 +1,4 @@
-"""The baseline: one prompt with a selected lecture or the workshop regulations.
+"""The baseline: one prompt with retrieved lecture slides or the workshop regulations.
 
 This is the simplest design that could work. The agent must beat it on the evaluation
 (or the report must say why it is still the better choice).
@@ -14,7 +14,7 @@ from companion.contracts import Question, Request
 from companion.evidence import output_error
 from companion.generator import COURSE_PROMPT, parse_json
 from companion.llm import MODEL, chat_options, get_client
-from companion.tools import lecture_sections, sections
+from companion.tools import lecture_retriever, lecture_sections, search_material, sections
 
 # Give both approaches the same output rules to make the comparison meaningful.
 SYSTEM = """You write one exam practice question for the study assistant of Scheldt Polytechnic.
@@ -41,10 +41,12 @@ class BaselineResult:
     rejected: Question | None = None
     input_tokens: int | None = None
     output_tokens: int | None = None
+    embedding_tokens: int | None = 0
 
 
-def run_baseline(request: str, *, llm=None, model: str = MODEL, deck: str | None = None,
-                 slides: list[int] | None = None, slide_ids: list[str] | None = None) -> BaselineResult:
+def run_baseline(request: str, *, llm=None, model: str = MODEL, course: bool = False,
+                 deck: str | None = None, slides: list[int] | None = None) -> BaselineResult:
+    """Make one model call. Lecture requests use a single search unless a deck is selected."""
     # Use the same input contract as the agent for a fair comparison.
     request = Request(text=request).text
     llm = llm or get_client()
@@ -52,11 +54,17 @@ def run_baseline(request: str, *, llm=None, model: str = MODEL, deck: str | None
     started = time.perf_counter()
     # A caller can select a few slides for a small context window. Keep the
     # same source mapping for the prompt and the citation check.
-    course = bool(deck or slide_ids)
-    sources = lecture_sections(deck) if course else sections()
+    course = course or bool(deck)
+    embedding_tokens = 0
+    if course and not deck:
+        # Search once with the student's own words. The agent uses the same index and result
+        # count, so neither approach is told which slide holds the answer.
+        sources = {hit.id: hit for hit in search_material(request)}
+        embedding_tokens = lecture_retriever().embedding_tokens
+    else:
+        sources = lecture_sections(deck) if course else sections()
     if slides:
         slide_ids = [f"{deck}#slide-{number}" for number in slides]
-    if slide_ids:
         if any(section_id not in sources for section_id in slide_ids):
             raise ToolError("Select slide numbers with searchable text in the chosen deck.")
         sources = {section_id: sources[section_id] for section_id in slide_ids}
@@ -71,15 +79,16 @@ def run_baseline(request: str, *, llm=None, model: str = MODEL, deck: str | None
     usage = getattr(response, "usage", None)
     tokens = getattr(usage, "total_tokens", None)
     if not response.choices or response.choices[0].message is None:
-        return BaselineResult(None, tokens, seconds, "model_error")
+        return BaselineResult(None, tokens, seconds, "model_error", embedding_tokens=embedding_tokens)
     if tokens is None:
-        return BaselineResult(None, None, seconds, "usage_unavailable")
+        return BaselineResult(None, None, seconds, "usage_unavailable", embedding_tokens=embedding_tokens)
     # Use the agent's parser and schema so both approaches accept the same JSON shape.
     content = strip_thinking(response.choices[0].message.content)
     question = as_question(parse_json(content))
     # Preserve missing usage rather than interpreting it as free inference.
     usage = {"input_tokens": getattr(response.usage, "prompt_tokens", None),
-             "output_tokens": getattr(response.usage, "completion_tokens", None)}
+             "output_tokens": getattr(response.usage, "completion_tokens", None),
+             "embedding_tokens": embedding_tokens}
     if question is None:
         return BaselineResult(None, tokens, seconds, "invalid_output", **usage)
     # Apply the same display checks to the baseline so both approaches face the same rules.
@@ -93,12 +102,14 @@ def run_baseline(request: str, *, llm=None, model: str = MODEL, deck: str | None
 if __name__ == "__main__":
     # Make the single-prompt comparison runnable without starting the MCP server.
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("--deck", required=True, help="Lecture ID from data/lectures/sources.json")
+    parser.add_argument("--deck", help="Use this lecture instead of searching all slides")
     parser.add_argument("--slide", type=int, action="append", help="Include this slide. Repeat for more.")
     parser.add_argument("topic", help="Topic for the practice question")
     args = parser.parse_args()
+    if args.slide and not args.deck:
+        parser.error("--slide requires --deck.")
     try:
-        result = run_baseline(args.topic, deck=args.deck, slides=args.slide)
+        result = run_baseline(args.topic, course=True, deck=args.deck, slides=args.slide)
     except ToolError as error:
         parser.error(str(error))
     print(f"{result.stopped_because} | {result.tokens} chat tokens | {result.seconds:.1f} s")

@@ -39,14 +39,18 @@ def test_lecture_cases_have_slide_references_and_attack_examples():
                    for s in c.expected_sections for term in c.answer_terms), c.id
 
 
-def test_lecture_evaluation_uses_fresh_drafts_and_selects_baseline_slides(tmp_path):
+def test_lecture_evaluation_uses_fresh_drafts_and_a_searching_baseline(tmp_path, monkeypatch):
     import asyncio
     from mcp import Client
     from companion.evaluate import COURSE_CASES, finished_runs, run_cases
     from companion.mcp_server import mcp
     from companion.tools import search_questions
-    from tests.fakes import ScriptedLLM, call, reply
+    from companion import tools
+    from companion.retrieval import LECTURES, Retriever, load_chunks
+    from tests.fakes import FakeClient, ScriptedLLM, call, reply
 
+    # Local vectors replace the embedding server. The baseline searches with the request.
+    monkeypatch.setattr(tools, "_lecture_retriever", Retriever(load_chunks(LECTURES), client=FakeClient()))
     # Script the model only. The MCP server, slide data and grades are real.
     cases = load_cases(COURSE_CASES)[:1]
     item = search_questions("mcp")[0]
@@ -66,7 +70,8 @@ def test_lecture_evaluation_uses_fresh_drafts_and_selects_baseline_slides(tmp_pa
     assert rows[1]["question"] is None
     assert summarize(rows[:2], 2)["verifier_rejection_rate"] == 0.5
     prompt = model.completions.calls[-1]["messages"][0]["content"]
-    assert "[agents-week-2#slide-4]" in prompt and "[agents-week-2#slide-6]" not in prompt
+    # The prompt holds the search results, including slides that are not the reference answer.
+    assert "[agents-week-2#slide-4]" in prompt and prompt.count("#slide-") == 4
 
 
 def test_the_case_file_has_attack_cases_with_forbidden_text():

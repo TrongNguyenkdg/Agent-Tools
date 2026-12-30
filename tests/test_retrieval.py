@@ -76,3 +76,23 @@ def test_large_lecture_index_uses_bounded_requests():
     assert batches == [32, 2]
     assert index.embedding_tokens == len(slides)
     assert len(index.vectors) == len(slides)
+
+
+def test_slides_supply_the_full_term_for_a_bare_abbreviation():
+    from companion.retrieval import Chunk, abbreviations
+
+    chunks = [Chunk("d#1", "D", "S", "Model Context Protocol (MCP)\nAn open protocol."),
+              Chunk("d#2", "D", "S", "Cache frequent predictions (REDIS)")]
+    # The second bracket is a remark. Its initials do not match the words before it.
+    assert abbreviations(chunks) == {"mcp": "Model Context Protocol (MCP)"}
+
+
+def test_question_words_do_not_decide_the_keyword_ranking():
+    from companion.retrieval import Chunk
+
+    chunks = [Chunk("d#1", "D", "S", "What does the lecture cover and what does it skip?"),
+              Chunk("d#2", "D", "S", "Drift changes the input."), Chunk("d#3", "D", "S", "Other text.")]
+    index = Retriever(chunks, client=FakeClient())
+    assert index.sparse("What does drift do?", 1) == [1]
+    # A query made only of such words still searches instead of returning nothing useful.
+    assert index.sparse("what does", 1) == [0]

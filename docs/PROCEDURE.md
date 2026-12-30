@@ -12,7 +12,7 @@ uv run --locked pytest -q
 uv run --locked python -m tests.smoke
 ```
 
-The smoke check uses synthetic model replies and verifies three saved MLflow traces. Use the real comparison below for the report.
+The smoke check uses synthetic model replies and verifies five saved MLflow traces. Use the real comparison below for the report.
 
 ## Run the comparison
 
@@ -20,11 +20,11 @@ The smoke check uses synthetic model replies and verifies three saved MLflow tra
 uv run --locked python -m companion.evaluate --course
 ```
 
-The evaluator prints the experiment folder. Confirm 66 rows per approach and three attempts for every case. Repeating the command resumes incomplete work. Use `--fresh` for a new comparison with the same configuration. A change to the model, code, dataset, lockfile or tracking store starts a different experiment.
+The evaluator prints the experiment folder. Confirm 90 rows per approach and three attempts for every case. Repeating the command resumes incomplete work. Use `--fresh` for a new comparison with the same configuration. A change to the model, code, dataset, lockfile or tracking store starts a different experiment.
 
 Check `eval_results.json` against `eval_rows.jsonl`. A successful task needs a displayed question and a pass from both graders. Count timeouts and rejected drafts as failed attempts. Compare pass^3 first, then latency and token use. The grader and prompt changes make older results unsuitable for measuring this version.
 
-Check each trace ID against the MLflow store. The [saved attempts](runs/eval_rows.jsonl) and [corrected scores](runs/regraded.json) cover the fictional workshop. Use the new lecture run for the course comparison. Calibrate the LLM judge on at least 10 hand-labelled examples before reporting its scores.
+Check each trace ID against the MLflow store. The [saved attempts](runs/eval_rows.jsonl) and [corrected scores](runs/regraded.json) cover the fictional workshop. Use the new lecture run for the course comparison. Label the [judge sample](../data/judge_labels.csv) by hand and run `python -m companion.judge score` before reporting the judge's scores.
 
 ## Demonstrate
 

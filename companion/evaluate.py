@@ -224,13 +224,12 @@ async def run_cases(cases: list[Case], k: int, approach: str, *, path: Path,
                     outcome = await run_agent(case.request, mcp=mcp, llm=llm, trace=trace, course=case.course)
                 else:
                     try:
-                        # The case supplies the baseline's slide set. It still makes one model call.
-                        outcome = run_baseline(case.request, llm=llm,
-                                               slide_ids=case.expected_sections if case.course else None)
+                        # One search and one model call. The reference slide stays with the grader.
+                        outcome = run_baseline(case.request, llm=llm, course=case.course)
                     except Exception as err:
                         # A provider failure counts as an attempt, but later cases can still run.
                         print(f"baseline model error: {type(err).__name__}: {err}")
-                        outcome = BaselineResult(None, None, 0.0, "model_error")
+                        outcome = BaselineResult(None, None, 0.0, "model_error", embedding_tokens=None)
                 seconds = round(time.perf_counter() - started, 3)
                 # Score rejected drafts for diagnostics, but never count them as a success.
                 candidate = outcome.question or outcome.rejected
@@ -239,7 +238,7 @@ async def run_cases(cases: list[Case], k: int, approach: str, *, path: Path,
                     if grading:
                         grading.set_inputs({"case": case.id, "candidate": candidate.model_dump() if candidate else None})
                         grading.set_outputs(checks)
-                # A baseline call has no tool history or embedding cost.
+                # The baseline has no tool history. A lecture search still costs an embedding.
                 row = {
                     "experiment": experiment,
                     "approach": approach,
@@ -252,7 +251,7 @@ async def run_cases(cases: list[Case], k: int, approach: str, *, path: Path,
                     "stopped": outcome.stopped_because,
                     "input_tokens": outcome.input_tokens,
                     "output_tokens": outcome.output_tokens,
-                    "embedding_tokens": outcome.embedding_tokens if approach == "agent" else 0,
+                    "embedding_tokens": outcome.embedding_tokens,
                     "trajectory": outcome.trajectory if approach == "agent" else [],
                     "trace_id": root.trace_id if root else None,
                     "question": outcome.question.model_dump() if outcome.question else None,

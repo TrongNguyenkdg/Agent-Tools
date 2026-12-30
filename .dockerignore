@@ -10,6 +10,8 @@ __pycache__
 data/lectures/
 data/question_bank.jsonl
 data/lecture_cases.jsonl
+data/judge_sample.jsonl
+data/judge_labels.csv
 .lecture-embeddings.json
 *.odp
 *.pdf

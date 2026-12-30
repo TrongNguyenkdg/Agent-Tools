@@ -13,7 +13,9 @@ A study assistant for DAI6 lectures and the fictional Scheldt Polytechnic worksh
 ## Commands
 - `uv run --python 3.12 --script scripts/import_slides.py ../slides` refreshes the lecture files when the sources change.
 - `uv run --locked python -m companion.agent` prompts for a topic, checks the bank and verifies against the slide.
-- `uv run --locked python -m companion.evaluate --course` runs the lecture comparison with automatic baseline slide selection.
+- `uv run --locked python -m companion.evaluate --course` runs the lecture comparison. The baseline searches once with the request.
+- `uv run --locked python -m companion.judge score` compares the judge with the hand labels.
+- `uv run --locked python -m companion.retrieval_eval` measures lecture search.
 - `uv run --locked python -m companion.agent --workshop "retake fee"` uses the fictional regulations.
 - `uv sync --all-groups`: install dependencies from `uv.lock`
 - `uv run pytest`: run the tests. They must pass without a model server.
@@ -31,7 +33,8 @@ A study assistant for DAI6 lectures and the fictional Scheldt Polytechnic worksh
 - Keep secrets in `.env` only. Never commit `.env`. Document new settings in `.env.example`.
 - Regulation text in `data/docs/` is the source of truth. Do not edit it to make a test pass.
 - Reuse the shared `data/lectures/` files and both embedding caches. Keep original slides local. Check OCR text against the source before relying on it.
-- Do not add a grader that calls the model without calibrating it on hand-labelled cases first.
+- The LLM judge must not decide a pass or a fail. Do not report its scores without the hand-label agreement.
+- Never fill in or change `data/judge_labels.csv`. Only the students label pairs.
 
 ## Boundaries
 - Do not add tools with side effects (booking, sending, writing to the catalogue) without a human approval step, and update docs/THREAT_MODEL.md first.
