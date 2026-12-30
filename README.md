@@ -2,6 +2,21 @@
 
 The agent writes one practice question, an answer and a source ID from the fictional Scheldt Polytechnic regulations. The baseline uses one prompt with the full corpus.
 
+## View the saved results
+
+Open the [corrected scores](docs/runs/regraded.json) or compare them with the [original results](docs/runs/eval_results.json). Both summaries use the same [132 attempts](docs/runs/eval_rows.jsonl). The [failure analysis](docs/FAILURE_ANALYSIS.md) explains the grading change and links the six follow-up attempts.
+
+To reproduce the corrected scores, install Python 3.12 and uv, then run these commands from the project root. Regrading reads the saved answers in memory and needs no Ollama server or API key.
+
+```bash
+uv sync --locked --all-groups
+uv run --locked python -m companion.evaluate --regrade --rows docs/runs/eval_rows.jsonl --k 3
+```
+
+Both approaches should show 86% for pass@1, pass@3 and pass^3. The JSON summary gives the exact rates.
+
+If Windows reports a hardlink error during setup, retry with `uv sync --locked --all-groups --link-mode copy`.
+
 ## Start
 
 Install Python 3.12, uv and Ollama. Start Ollama and run these commands from the project root.
@@ -88,7 +103,5 @@ GitHub Actions runs tests and the scripted smoke check, caches uv dependencies u
 ## Sources
 
 The [report](Agent_Tools_Report.docx) covers the comparison. The [threat model](docs/THREAT_MODEL.md) explains the trust boundaries. The [failure analysis](docs/FAILURE_ANALYSIS.md) links individual attempts to the fixes. The [procedure](docs/PROCEDURE.md) covers the live demo.
-
-The [original results](docs/runs/eval_results.json) and [corrected scores](docs/runs/regraded.json) use the same 132 [saved attempts](docs/runs/eval_rows.jsonl). To reproduce the corrected scores, run `uv run --locked python -m companion.evaluate --regrade --rows docs/runs/eval_rows.jsonl --k 3`.
 
 The project adapts the workshop model configuration and campus data, the Workshop 2 MCP client and server, the Workshop 2–3 hybrid retriever and the Workshop 3 evaluation approach. The regulations are exercise data, not institutional advice.

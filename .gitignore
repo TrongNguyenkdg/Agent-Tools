@@ -1,16 +1,36 @@
+# Local editor settings
+.idea/
+.vscode/
+*.iml
+
+# Local credentials and Python environments
 .env
+.env.*
+!.env.example
 .venv/
+venv/
+
+# Python and test caches
 __pycache__/
+*.py[cod]
 .pytest_cache/
-.embeddings.json
-mlruns/
-mlflow.db
-eval_results.json
-eval_rows.jsonl
-# Generated evidence and caches belong to the local experiment, not the source tree.
+.ruff_cache/
+.mypy_cache/
+.coverage
+htmlcov/
+
+# Keep generated files at the project root separate from shared evidence in docs/runs/.
+/.embeddings.json
+/mlruns/
+/mlartifacts/
+/mlflow.db
+/mlflow.db-*
 /runs/
-smoke-results/
-mlartifacts/
-# Keep only the reviewed report evidence under docs, never the active run directory.
-!docs/runs/eval_rows.jsonl
-!docs/runs/eval_results.json
+/smoke-results/
+/eval_results.json
+/eval_rows.jsonl
+
+# Operating system files and temporary Word lock files
+.DS_Store
+Thumbs.db
+~$*.docx
