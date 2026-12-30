@@ -26,6 +26,7 @@ class ScriptedCompletions:
         self.calls: list[dict] = []
 
     def create(self, model, messages, temperature=0, tools=None, **kwargs):
+        # Record what the model received so tests can inspect the prompt and tool history.
         self.calls.append({"messages": messages, "tools": tools})
         if not self.replies:
             raise AssertionError("the model was called more often than the test scripted")
@@ -36,6 +37,8 @@ class ScriptedCompletions:
 
 
 class ScriptedLLM:
+    """Expose the chat interface used by the writer and the fixed pipeline."""
+
     def __init__(self, replies):
         self.completions = ScriptedCompletions(replies)
         self.chat = SimpleNamespace(completions=self.completions)
@@ -47,6 +50,7 @@ class FakeEmbeddings:
     DIM = 256
 
     def create(self, model, input):
+        # Use a stable hash so the same words map to the same vector dimensions in CI.
         rows = []
         for text in input:
             vec = np.zeros(self.DIM)
@@ -57,4 +61,6 @@ class FakeEmbeddings:
 
 
 class FakeClient:
+    """Expose only the embedding interface needed by the retriever."""
+
     embeddings = FakeEmbeddings()
