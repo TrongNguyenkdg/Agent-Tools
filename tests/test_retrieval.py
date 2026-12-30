@@ -3,10 +3,12 @@ from tests.fakes import FakeClient
 
 
 def make_retriever():
+    """Use deterministic vectors so ranking tests need neither Ollama nor a network."""
     return Retriever(load_chunks(), client=FakeClient())
 
 
 def test_one_chunk_per_section_with_document_title():
+    # Keep the document title with every section so short passages retain their subject.
     chunks = load_chunks()
     ids = {c.id for c in chunks}
     assert "exam-regulations#absence-from-an-exam" in ids
@@ -16,16 +18,40 @@ def test_one_chunk_per_section_with_document_title():
 
 
 def test_sparse_finds_the_retake_fee_section():
+    # Exact terms should rank the fee rule ahead of other retake sections.
     top = make_retriever().search("retake exam fee", k=1, mode="sparse")[0]
     assert top["id"] == "retake-exams#retake-fee"
 
 
 def test_hybrid_returns_k_results_with_sources():
+    # Check count and provenance because the writer needs both to cite a result.
     hits = make_retriever().search("internship duration", k=3)
     assert len(hits) == 3
     assert all(" > " in h["source"] for h in hits)
 
 
 def test_hybrid_puts_the_internship_duration_section_in_the_top_results():
+    # A natural question should retrieve the duration rule even without its heading.
     ids = [h["id"] for h in make_retriever().search("how long does the internship take", k=4)]
     assert "internship#duration" in ids
+
+
+def test_embedding_cost_includes_index_and_query_but_not_cached_vectors(tmp_path):
+    from types import SimpleNamespace
+
+    class MeteredEmbeddings:
+        def create(self, model, input):
+            # Synthetic usage lets the test distinguish cached documents from a new query.
+            response = FakeClient.embeddings.create(model, input)
+            response.usage = SimpleNamespace(total_tokens=5 * len(input))
+            return response
+
+    client = SimpleNamespace(embeddings=MeteredEmbeddings())
+    chunks = load_chunks()
+    cache = tmp_path / "embeddings.json"
+    cold = Retriever(chunks, client=client, cache_path=cache)
+    cold.search("retake fee")
+    assert cold.embedding_tokens == 5 * (len(chunks) + 1)
+    warm = Retriever(chunks, client=client, cache_path=cache)
+    warm.search("retake fee")
+    assert warm.embedding_tokens == 5

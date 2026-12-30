@@ -5,10 +5,12 @@ Run: uv run mcp dev companion/mcp_server.py   (MCP Inspector)
      uv run python -m companion.mcp_server    (stdio, started by the agent)
 """
 
+import json
 from functools import wraps
 
 from mcp.server.mcpserver import MCPServer
 from mcp.server.mcpserver.exceptions import ToolError as MCPToolError
+from mcp.types import CallToolResult, TextContent
 
 from companion import tools
 from companion.campus import ToolError
@@ -32,7 +34,25 @@ def expose(fn):
     return mcp.tool()(wrapper)
 
 
-search_regulations = expose(tools.search_regulations)
+@mcp.tool()
+def search_regulations(query: str, k: int = 4) -> CallToolResult:
+    """Find full regulation sections by topic. Each result includes its ID and source text."""
+    # Keep accounting in MCP metadata so the model sees only the validated search results.
+    try:
+        hits = tools.search_regulations(query, k)
+    except ToolError as exc:
+        # The tool rejects blank queries before calling the embedding provider.
+        return CallToolResult(content=[TextContent(type="text", text=str(exc))],
+                              is_error=True, meta={"embedding_tokens": 0})
+    payload = {"result": [hit.model_dump() for hit in hits]}
+    return CallToolResult(
+        content=[TextContent(type="text", text=json.dumps(payload, ensure_ascii=False))],
+        structured_content=payload,
+        meta={"embedding_tokens": tools.retriever().embedding_tokens},
+    )
+
+
+# Keep the three plain lookups on the same error-handling path.
 get_section = expose(tools.get_section)
 search_courses = expose(tools.search_courses)
 get_course = expose(tools.get_course)

@@ -15,6 +15,7 @@ CACHE = Path(__file__).parent.parent / ".embeddings.json"
 MAX_RESULTS = 10
 YEARS = {1, 2, 3}
 
+# Keep text lookups independent of embeddings so get_section also works offline.
 _sections: dict[str, SectionHit] | None = None
 _retriever: Retriever | None = None
 
@@ -40,7 +41,11 @@ def search_regulations(query: str, k: int = 4) -> list[SectionHit]:
     """Search the study regulations of Scheldt Polytechnic (exams, retakes, deadlines, ECTS, internship, rooms, tuition, special status). Returns the best matching sections with their ids, such as retake-exams#retake-fee. Use this before you write any question about rules."""
     if not query.strip():
         raise ToolError("The query is empty. Give a few words, such as 'retake fee'.")
+    # Limit the result count so a broad query cannot fill the model's context.
     k = min(max(int(k), 1), MAX_RESULTS)
+    # Reset a warm index's usage before each query. A new index also counts its build.
+    if _retriever is not None:
+        _retriever.embedding_tokens = 0
     return [SectionHit(**hit) for hit in retriever().search(query.strip(), k=k)]
 
 
@@ -55,6 +60,7 @@ def get_section(section_id: str) -> SectionHit:
 
 def search_courses(query: str = "", year: int | None = None) -> list[CourseSummary]:
     """Search the course catalogue by words in the code, name, lecturer or description. An empty query lists all courses. Optionally filter on study year: 1, 2 or 3."""
+    # Report invalid years explicitly so the model can correct its filter.
     if year is not None and year not in YEARS:
         raise ToolError("year must be 1, 2 or 3.")
     return [CourseSummary(**c) for c in campus.search_courses(query, year)]
@@ -63,4 +69,5 @@ def search_courses(query: str = "", year: int | None = None) -> list[CourseSumma
 def get_course(code: str) -> CourseDetail:
     """All details of one course by its code, such as ACS301. Use search_courses first if you do not know the code."""
     course = campus.get_course(code)
+    # Only expose fields promised by the tool's output contract.
     return CourseDetail(**{key: course[key] for key in CourseDetail.model_fields})

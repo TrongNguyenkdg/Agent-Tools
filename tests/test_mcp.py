@@ -8,6 +8,7 @@ from companion.agent import SERVER, result_text
 
 
 def run_with_server(fn):
+    """Use a real subprocess so the tests cover stdio transport and server startup."""
     async def go():
         async with Client(SERVER) as mcp:
             return await fn(mcp)
@@ -15,6 +16,7 @@ def run_with_server(fn):
 
 
 def test_server_lists_the_four_tools():
+    # Check discovery because the agent builds its tool list from this response.
     async def names(mcp):
         return sorted(t.name for t in (await mcp.list_tools()).tools)
 
@@ -22,6 +24,7 @@ def test_server_lists_the_four_tools():
 
 
 def test_get_section_works_over_mcp():
+    # The model needs the passage text, not just the section identifier.
     async def call(mcp):
         return await mcp.call_tool("get_section", {"section_id": "retake-exams#retake-fee"})
 
@@ -31,6 +34,7 @@ def test_get_section_works_over_mcp():
 
 
 def test_unknown_section_is_an_error_the_model_can_read():
+    # A missing section should point the model back to search.
     async def call(mcp):
         return await mcp.call_tool("get_section", {"section_id": "nope"})
 
@@ -40,6 +44,7 @@ def test_unknown_section_is_an_error_the_model_can_read():
 
 
 def test_wrong_argument_name_is_reported_as_an_error():
+    # Verify the schema rejects a bad argument before the server runs the lookup.
     async def call(mcp):
         return await mcp.call_tool("get_section", {"id": "retake-exams#retake-fee"})
 

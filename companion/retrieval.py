@@ -27,6 +27,7 @@ class Chunk:
 
 
 def slug(text: str) -> str:
+    """Make stable section IDs so a citation can be looked up after the run."""
     return re.sub(r"[^a-z0-9]+", "-", text.lower()).strip("-")
 
 
@@ -34,6 +35,7 @@ def load_chunks(folder: Path = DOCS) -> list[Chunk]:
     """One chunk per '## section'. The document title stays with every chunk, so a chunk
     that says 'It lasts 14 weeks' still says what lasts 14 weeks."""
     chunks = []
+    # Keep a deterministic order so equal scores resolve consistently across runs.
     for path in sorted(folder.glob("*.md")):
         md = path.read_text(encoding="utf-8")
         title = md.splitlines()[0].lstrip("# ").strip()
@@ -45,6 +47,7 @@ def load_chunks(folder: Path = DOCS) -> list[Chunk]:
 
 
 def tokenize(text: str) -> list[str]:
+    """Use the same lowercase terms for BM25 queries and indexed text."""
     return re.findall(r"[a-z0-9]+", text.lower())
 
 
@@ -52,19 +55,30 @@ class Retriever:
     def __init__(self, chunks: list[Chunk], client=None, cache_path: Path | None = None):
         self.chunks = chunks
         self.client = client or get_client()
+        # Count actual embedding requests, including the first index build on a cold cache.
+        self.embedding_tokens: int | None = 0
         self.cache_path = cache_path
+        # Index each section with its headings so short passages retain their subject.
         self.texts = [f"{c.doc} - {c.heading}\n{c.text}" for c in chunks]
         self.bm25 = BM25Okapi([tokenize(t) for t in self.texts])
         self.vectors = self._normalise(self._embed(self.texts, cache=True))
 
     # ---- dense ---------------------------------------------------------------------------
     def _embed(self, texts: list[str], cache: bool = False) -> np.ndarray:
+        # Cache only document vectors. The model name and text invalidate stale entries.
         use_cache = cache and self.cache_path is not None
         store = json.loads(self.cache_path.read_text()) if use_cache and self.cache_path.exists() else {}
         key = lambda t: hashlib.sha1(f"{EMBED_MODEL}|{t}".encode()).hexdigest()
         missing = [t for t in texts if key(t) not in store]
         if missing:
             response = self.client.embeddings.create(model=EMBED_MODEL, input=missing)
+            usage = getattr(response, "usage", None)
+            count = getattr(usage, "total_tokens", None)
+            if count is None or self.embedding_tokens is None:
+                # Missing usage is unknown, even when the provider returns valid vectors.
+                self.embedding_tokens = None
+            else:
+                self.embedding_tokens += count
             for t, d in zip(missing, response.data):
                 store[key(t)] = d.embedding
             if use_cache:
@@ -73,14 +87,17 @@ class Retriever:
 
     @staticmethod
     def _normalise(m: np.ndarray) -> np.ndarray:
+        """Scale vectors for cosine ranking and avoid dividing by zero."""
         return m / np.clip(np.linalg.norm(m, axis=1, keepdims=True), 1e-9, None)
 
     def dense(self, query: str, k: int = 5) -> list[int]:
+        """Rank by vector similarity to find paraphrases of the query."""
         q = self._normalise(self._embed([query]))[0]
         return list(np.argsort(-(self.vectors @ q))[:k])
 
     # ---- sparse --------------------------------------------------------------------------
     def sparse(self, query: str, k: int = 5) -> list[int]:
+        """Rank by BM25 so exact terms and rare identifiers can influence the result."""
         scores = self.bm25.get_scores(tokenize(query))
         return list(np.argsort(-scores)[:k])
 
@@ -88,6 +105,7 @@ class Retriever:
     def hybrid(self, query: str, k: int = 5, depth: int = 20, rrf_k: int = 60) -> list[int]:
         """score(chunk) = sum over rankings of 1 / (rrf_k + rank). Ranks are fused, not scores,
         so BM25 scores and cosine similarities never need to be on the same scale."""
+        # Count ranks from one so the highest hit receives the largest contribution.
         fused: dict[int, float] = {}
         for ranking in (self.dense(query, depth), self.sparse(query, depth)):
             for rank, idx in enumerate(ranking, start=1):
@@ -95,6 +113,7 @@ class Retriever:
         return sorted(fused, key=fused.get, reverse=True)[:k]
 
     def search(self, query: str, k: int = 4, mode: str = "hybrid") -> list[dict]:
+        """Return source text and stable IDs so the writer can quote and cite each hit."""
         idx = getattr(self, mode)(query, k)
         return [{"id": self.chunks[i].id, "source": f"{self.chunks[i].doc} > {self.chunks[i].heading}",
                  "text": self.chunks[i].text} for i in idx]
