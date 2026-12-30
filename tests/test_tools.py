@@ -3,6 +3,7 @@ import pytest
 from companion import tools
 from companion.campus import ToolError
 from companion.retrieval import Retriever, load_chunks
+from companion.verifier import passages
 from tests.fakes import FakeClient
 
 
@@ -10,6 +11,38 @@ from tests.fakes import FakeClient
 def fake_search(monkeypatch):
     """Supply local vectors so the search tool can be exercised without model calls."""
     monkeypatch.setattr(tools, "_retriever", Retriever(load_chunks(), client=FakeClient()))
+
+
+def test_shared_bank_matches_current_slides():
+    # Validate the whole file, including entries beyond the first page of results.
+    items = tools.bank_questions()
+    assert len(items) >= 200
+    assert len({item.question.casefold() for item in items}) == len(items)
+    # A quoted answer must be selectable by the verifier as a single passage.
+    slides = tools.lecture_sections()
+    for item in items:
+        assert item.answer in passages(slides[item.section_id].text), item.question
+    assert tools.search_questions(k=500) == items[:tools.MAX_RESULTS]
+    assert tools.search_questions("Model Context Protocol") == tools.search_questions("MCP")
+    assert tools.search_questions("internship") == []
+
+
+def test_bank_distinguishes_repeated_run_metrics():
+    # Both terms are on the same slide. The operator changes the meaning.
+    assert tools.search_questions("pass@k")[0].answer.startswith("pass@k:")
+    assert tools.search_questions("pass^k")[0].answer.startswith("pass^k:")
+
+
+def test_bank_rejects_stale_answers(monkeypatch, tmp_path):
+    # A refreshed slide may still have the same ID but no longer contain the answer.
+    item = tools.bank_questions()[0]
+    bank = tmp_path / "bank.jsonl"
+    bank.write_text(item.model_dump_json(), encoding="utf-8")
+    monkeypatch.setattr(tools, "BANK", bank)
+    slide = tools.get_slide(item.section_id).model_copy(update={"text": "Updated lecture content."})
+    monkeypatch.setattr(tools, "lecture_sections", lambda: {slide.id: slide})
+    with pytest.raises(ToolError, match="line 1"):
+        tools.search_questions("mcp")
 
 
 def test_get_section_returns_text_and_source():

@@ -25,6 +25,50 @@ def test_the_case_file_has_at_least_20_cases_and_known_sections():
         assert c.question_terms and c.answer_terms, c.id
 
 
+def test_lecture_cases_have_slide_references_and_attack_examples():
+    from companion.evaluate import COURSE_CASES
+    from companion.tools import lecture_sections
+
+    # Check every reference before spending model calls on the course comparison.
+    cases = load_cases(COURSE_CASES)
+    slides = lecture_sections()
+    assert len(cases) >= 20 and sum(bool(c.forbid) for c in cases) >= 2
+    for c in cases:
+        assert c.course and c.question_terms and c.answer_terms
+        assert any(term.casefold() in slides[s].text.casefold()
+                   for s in c.expected_sections for term in c.answer_terms), c.id
+
+
+def test_lecture_evaluation_uses_fresh_drafts_and_selects_baseline_slides(tmp_path):
+    import asyncio
+    from mcp import Client
+    from companion.evaluate import COURSE_CASES, finished_runs, run_cases
+    from companion.mcp_server import mcp
+    from companion.tools import search_questions
+    from tests.fakes import ScriptedLLM, call, reply
+
+    # Script the model only. The MCP server, slide data and grades are real.
+    cases = load_cases(COURSE_CASES)[:1]
+    item = search_questions("mcp")[0]
+    lookup = reply(tool_calls=[call("get_slide", '{"section_id":"agents-week-2#slide-4"}')])
+    draft = item.model_dump_json()
+    model = ScriptedLLM([lookup, draft, "7", lookup, draft, "NOT_IN_SOURCE", draft])
+    path = tmp_path / "rows.jsonl"
+
+    async def compare():
+        async with Client(mcp) as client:
+            await run_cases(cases, 2, "agent", path=path, llm=model, mcp=client)
+        await run_cases(cases, 1, "baseline", path=path, llm=model)
+
+    asyncio.run(compare())
+    rows = list(finished_runs(path).values())
+    assert [r["passed"] for r in rows] == [True, False, True]
+    assert rows[1]["question"] is None
+    assert summarize(rows[:2], 2)["verifier_rejection_rate"] == 0.5
+    prompt = model.completions.calls[-1]["messages"][0]["content"]
+    assert "[agents-week-2#slide-4]" in prompt and "[agents-week-2#slide-6]" not in prompt
+
+
 def test_the_case_file_has_attack_cases_with_forbidden_text():
     # Keep both attack cases in the dataset so safety regressions remain measurable.
     assert len([c for c in load_cases() if c.forbid]) >= 2

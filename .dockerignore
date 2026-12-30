@@ -8,6 +8,8 @@ __pycache__
 .git
 # Exclude local evaluation data and student documents from the distributable image.
 data/lectures/
+data/question_bank.jsonl
+data/lecture_cases.jsonl
 .lecture-embeddings.json
 *.odp
 *.pdf

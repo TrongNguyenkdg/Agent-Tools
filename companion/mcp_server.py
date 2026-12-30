@@ -18,7 +18,7 @@ from companion.contracts import SectionHit
 
 mcp = MCPServer(
     "scheldt-companion",
-    instructions="Read-only search of DAI6 slides and fictional Scheldt Polytechnic workshop data.",
+    instructions="Read-only search of DAI6 slides, saved questions and fictional workshop data.",
 )
 
 
@@ -73,6 +73,7 @@ def search_material(query: str, k: int = 4) -> CallToolResult:
 
 # Keep plain lookups on the same error-handling path.
 get_slide = expose(tools.get_slide)
+search_questions = expose(tools.search_questions)
 get_section = expose(tools.get_section)
 search_courses = expose(tools.search_courses)
 get_course = expose(tools.get_course)

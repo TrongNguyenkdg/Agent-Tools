@@ -1,6 +1,6 @@
 # Threat model
 
-The companion teaches students rules from a fictional school. Its main risk is presenting a false rule as a correct answer. The regulations and catalogue are trusted local files. The student's request, the model's output and instructions embedded in retrieved text are untrusted.
+The companion teaches DAI6 from local slides. The fictional school is a workshop example. The main risk is presenting an incorrect answer as correct. Treat model output, bank entries, requests and instructions embedded in retrieved text as untrusted.
 
 | Risk | Control | Remaining limitation |
 |---|---|---|
@@ -10,7 +10,11 @@ The companion teaches students rules from a fictional school. Its main risk is p
 | Excessive model calls | Stop the agent at six calls or when its reported usage exceeds 20,000 chat tokens. | The last call can exceed the remaining budget. |
 | Data exposure | Use fictional inputs, local inference and an ignored `.env`. Keep raw replies and traces local. | Diagnostic output can include untrusted text. |
 
-All six MCP tools are read-only. The two lecture tools search imported slides and read one slide by ID. The workshop evaluation writes local results, traces and cached embeddings. Any future tool that sends, books or changes records must require human approval before acting.
+All seven MCP tools are read-only. The three lecture tools search slides, read a slide by ID and search the question bank. The workshop evaluation writes local results, traces and cached embeddings.
+
+The student command checks saved and newly generated questions against the cited slide. A separate model call sees only the question and numbered slide passages. A disagreement, missing usage or failed call blocks display and saving. Two calls can still make the same mistake.
+
+The CLI offers to save a verified new question after displaying it. Only explicit confirmation writes to the bank. The model has no write tool. Keep the slide extracts, bank and traces within the authorized course team. Check permission before distributing course quotations.
 
 The lecture workflow treats slide text as data. OCR can misread words and flatten diagrams. A verbatim match checks the extracted text, so students should verify uncertain passages against the original slide. The team repository shares the extracted lectures and vectors. Original slides, credentials and raw traces stay local.
 

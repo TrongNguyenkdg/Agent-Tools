@@ -1,6 +1,7 @@
 """Integration: the MCP server runs as a subprocess and answers through the MCP client."""
 
 import asyncio
+import json
 
 from mcp import Client
 
@@ -21,7 +22,19 @@ def test_server_lists_lecture_and_workshop_tools():
         return sorted(t.name for t in (await mcp.list_tools()).tools)
 
     assert run_with_server(names) == ["get_course", "get_section", "get_slide",
-                                      "search_courses", "search_material", "search_regulations"]
+                                      "search_courses", "search_material", "search_questions", "search_regulations"]
+
+
+def test_bank_search_over_mcp():
+    # Check the real server's wire format and the citation a student can follow.
+    async def call(mcp):
+        return await mcp.call_tool("search_questions", {"query": "Explain mcp"})
+
+    text, error = result_text(run_with_server(call))
+    assert not error
+    matches = json.loads(text)["result"]
+    assert matches[0]["section_id"] == "agents-week-2#slide-4"
+    assert "tools, data and prompts" in matches[0]["answer"]
 
 
 def test_get_section_works_over_mcp():

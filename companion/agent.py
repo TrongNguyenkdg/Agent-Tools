@@ -17,15 +17,19 @@ from pathlib import Path
 from mcp import Client, StdioServerParameters
 from pydantic import TypeAdapter, ValidationError
 
+from companion import tools
+from companion.campus import ToolError
 from companion.contracts import Question, Request, SectionHit
 from companion.evidence import output_error
-from companion.generator import COURSE_PROMPT, parse_json
+from companion.generator import COURSE_PROMPT, Draft, parse_json
 from companion.llm import API_KEY, BASE_URL, EMBED_MODEL, MODEL, chat_options, get_client
+from companion.verifier import numbered_passages, selected_passage, verify
 
 # Run the local server from the project root so Python can import the companion package.
 ROOT = Path(__file__).parent.parent
 # Reuse the validator so each search checks the full typed list without rebuilding its schema.
 SECTION_LIST = TypeAdapter(list[SectionHit])
+QUESTION_LIST = TypeAdapter(list[Question])
 # MCP inherits a small set of system variables. Pass only the settings needed for embeddings.
 SERVER = StdioServerParameters(
     command=sys.executable, args=["-m", "companion.mcp_server"], cwd=str(ROOT),
@@ -60,6 +64,22 @@ class AgentResult:
     input_tokens: int | None = 0
     output_tokens: int | None = 0
     embedding_tokens: int | None = 0
+    from_bank: bool = False
+
+    def charge(self, total: int | None, prompt: int | None, completion: int | None, budget: int) -> bool:
+        """Apply one budget to both agents, preserving missing token counts."""
+        if total is None:
+            self.tokens = self.input_tokens = self.output_tokens = None
+            self.stopped_because = "usage_unavailable"
+            return False
+        self.tokens += total
+        self.input_tokens = self.input_tokens + prompt if self.input_tokens is not None and prompt is not None else None
+        self.output_tokens = (self.output_tokens + completion
+                              if self.output_tokens is not None and completion is not None else None)
+        if self.tokens > budget:
+            self.stopped_because = "budget"
+            return False
+        return True
 
 
 def strip_thinking(text: str | None) -> str:
@@ -165,12 +185,85 @@ async def execute_tool(mcp, call, result: AgentResult, read_sections: dict[str, 
     return output
 
 
+def verify_question(result: AgentResult, question: Question, slide: SectionHit, llm, model: str,
+                    max_steps: int, token_budget: int, trace=None) -> None:
+    """Keep the candidate private until the second agent agrees within the same limits."""
+    result.rejected = question
+    if result.steps >= max_steps or result.tokens >= token_budget:
+        result.stopped_because = "max_steps" if result.steps >= max_steps else "budget"
+        return
+    result.steps += 1
+    # Show the decision and cost without printing rejected text as study material.
+    started = time.perf_counter()
+    context = trace(name="verify_question", span_type="CHAIN") if trace else nullcontext()
+    with context as span:
+        if span:
+            span.set_inputs({"question": question.question, "slide": slide.id})
+        try:
+            draft = Draft(question.question, question.answer, question.section_id)
+            decision = verify(draft, slide, llm, model, course=True)
+        except Exception:
+            # A provider failure cannot count as agreement or as a zero-cost call.
+            result.tokens = result.input_tokens = result.output_tokens = None
+            result.stopped_because = "verifier_error"
+        else:
+            if result.charge(decision.tokens, decision.input_tokens, decision.output_tokens, token_budget):
+                result.stopped_because = "answer" if decision.accepted else "verifier_rejected"
+                if decision.accepted:
+                    result.question = question
+                    result.rejected = None
+        if span:
+            span.set_outputs({"decision": result.stopped_because, "tokens": result.tokens})
+    result.trajectory.append({
+        "step": result.steps, "type": "verification", "tool": None, "arguments": None,
+        "preview": f"Verifier | {slide.id} | {result.stopped_because}",
+        "error": result.question is None, "tokens_so_far": result.tokens,
+        "seconds": round(time.perf_counter() - started, 3),
+    })
+
+
+async def bank_matches(mcp, request: str):
+    """Fetch slide evidence only for candidates the student may see."""
+    # The bank is a source of candidates. Only the lecture slide can support an answer.
+    reply = await mcp.call_tool("search_questions", {"query": request})
+    text, error = result_text(reply)
+    if error:
+        raise ToolError(json.loads(text)["error"])
+    # Reserve enough calls for a search, a draft, a correction and verification.
+    for item in QUESTION_LIST.validate_python(json.loads(text)["result"])[:2]:
+        reply = await mcp.call_tool("get_slide", {"section_id": item.section_id})
+        text, error = result_text(reply)
+        if error:
+            raise ToolError(json.loads(text)["error"])
+        slide = SectionHit.model_validate_json(text)
+        if slide.id == item.section_id and not output_error(item, slide, course=True, request=request):
+            yield item, slide
+
+
 async def run_agent(request: str, *, mcp, llm=None, model: str = MODEL, max_steps: int = 6,
-                    token_budget: int = 20_000, trace=None, course: bool = False) -> AgentResult:
+                    token_budget: int = 20_000, trace=None, course: bool = True,
+                    use_bank: bool = False, bank_only: bool = False) -> AgentResult:
     """Run the writer agent for one request. `mcp` is a connected MCP client."""
     # Check every entry point before sending an untrusted topic to the model.
     request = Request(text=request).text
     llm = llm or get_client()
+    result = AgentResult(question=None, steps=0, tokens=0, stopped_because="max_steps")
+    # Evaluation starts with the writer on every attempt. Student requests can reuse a saved pair.
+    if course and use_bank:
+        async for item, slide in bank_matches(mcp, request):
+            verify_question(result, item, slide, llm, model, max_steps, token_budget, trace)
+            if result.question:
+                result.from_bank = True
+                return result
+            if result.stopped_because != "verifier_rejected":
+                return result
+        if bank_only:
+            if not result.steps:
+                result.stopped_because = "no_match"
+            return result
+        # Give the writer a fresh start, retaining the failed checks' cost and history.
+        result.rejected = None
+        result.stopped_because = "max_steps"
     # Discover tools on each connection so the client never needs a duplicate tool list.
     listed = await mcp.list_tools()
     # Keep the workshop and lecture sources separate, even when both are installed.
@@ -180,15 +273,15 @@ async def run_agent(request: str, *, mcp, llm=None, model: str = MODEL, max_step
     # Separate the student's topic from the rules that govern the response.
     system = SYSTEM
     if course:
-        system = f"Call {search} to find a relevant slide. Use {lookup} for a known ID.\n{COURSE_PROMPT}"
+        system = (f"Your first action must be a call to {search} for the requested topic. "
+                  f"Use {lookup} for a known ID.\n{COURSE_PROMPT}")
     messages = [{"role": "system", "content": system}, {"role": "user", "content": f"Request: {request}"}]
     # Each step is one model call. Several tools can run within that same step.
-    result = AgentResult(question=None, steps=0, tokens=0, stopped_because="max_steps")
     read_sections: dict[str, SectionHit] = {}
     # Give the lecture writer one chance to correct a paraphrase within the same budget.
-    quote_retry = False
+    correction: SectionHit | None = None
 
-    for step in range(1, max_steps + 1):
+    for step in range(result.steps + 1, max_steps + 1):
         result.steps = step
         # The model proposes actions. Only the application can execute them through MCP.
         usage = None
@@ -218,24 +311,8 @@ async def run_agent(request: str, *, mcp, llm=None, model: str = MODEL, max_step
             return result
 
         # A final reply also consumes tokens. Stop before accepting it or running tools.
-        if getattr(usage, "total_tokens", None) is None:
-            result.tokens = result.input_tokens = result.output_tokens = None
-            result.stopped_because = "usage_unavailable"
-            return result
-        result.tokens += usage.total_tokens
-        # Some OpenAI-compatible servers only report a total. Preserve unknown splits.
-        prompt_tokens = getattr(usage, "prompt_tokens", None)
-        completion_tokens = getattr(usage, "completion_tokens", None)
-        if prompt_tokens is None or result.input_tokens is None:
-            result.input_tokens = None
-        else:
-            result.input_tokens += prompt_tokens
-        if completion_tokens is None or result.output_tokens is None:
-            result.output_tokens = None
-        else:
-            result.output_tokens += completion_tokens
-        if result.tokens > token_budget:
-            result.stopped_because = "budget"
+        if not result.charge(getattr(usage, "total_tokens", None), getattr(usage, "prompt_tokens", None),
+                             getattr(usage, "completion_tokens", None), token_budget):
             return result
 
         # A reply without tool calls is the model's proposed final answer.
@@ -256,7 +333,14 @@ async def run_agent(request: str, *, mcp, llm=None, model: str = MODEL, max_step
                 continue
 
             # Validate the model's JSON before using its citation or showing its answer.
-            question = as_question(parse_json(strip_thinking(msg.content)))
+            data = parse_json(strip_thinking(msg.content))
+            if correction and data and data.get("section_id") == correction.id:
+                # The retry may select a passage by number. Resolve it from the
+                # original slide before applying the normal question contract.
+                choice = selected_passage(correction.text, str(data.get("answer")))
+                if choice:
+                    data["answer"] = choice
+            question = as_question(data)
             if question is None:
                 # The CLI shows this preview so students can diagnose formatting errors.
                 result.stopped_because = "invalid_output"
@@ -269,23 +353,32 @@ async def run_agent(request: str, *, mcp, llm=None, model: str = MODEL, max_step
 
             # Only evidence returned during this request can support the cited section.
             section = read_sections.get(question.section_id)
-            reason = output_error(question, section, course=course) if section else "invalid_citation"
-            if course and reason == "unsupported_answer" and not quote_retry and step < max_steps:
-                quote_retry = True
-                # Show the exact passage again so the model can copy a complete sentence.
+            reason = output_error(question, section, course=course, request=request) if section else "invalid_citation"
+            if course and reason == "unsupported_answer" and correction is None and step < max_steps:
+                correction = section
+                # A numbered choice avoids a second transcription error.
                 messages.append({"role": "assistant", "content": msg.content})
-                messages.append({"role": "user", "content": f"Copy one complete sentence or bullet verbatim "
-                                 f"from the slide below. Write a question that this quote answers. "
-                                 f"Return only JSON with the same section_id.\n{spotlight('get_slide', section.text)}"})
+                messages.append({"role": "user", "content": f"Choose the single numbered passage that directly "
+                                 f"answers your question. Use the definition when explaining a term. "
+                                 f"Return JSON with question, answer (only the passage number as a string) "
+                                 f"and the same section_id.\n{spotlight('get_slide', numbered_passages(section.text))}"})
                 result.trajectory.append({
                     "step": step, "tool": None, "arguments": None,
-                    "preview": "unsupported quote, asked to copy the cited slide", "error": True,
+                    "preview": "unsupported quote, asked to select a passage", "error": True,
                     "tokens_so_far": result.tokens, "seconds": 0.0,
                 })
                 continue
             if reason:
                 result.stopped_because = reason
                 result.rejected = question
+            elif course:
+                # The writer's quotation is a draft until the verifier agrees.
+                result.trajectory.append({
+                    "step": step, "tool": None, "arguments": None,
+                    "preview": f"Writer | draft from {section.id} sent for verification",
+                    "error": False, "tokens_so_far": result.tokens, "seconds": 0.0,
+                })
+                verify_question(result, question, section, llm, model, max_steps, token_budget, trace)
             else:
                 result.stopped_because = "answer"
                 result.question = question
@@ -322,24 +415,68 @@ async def run_agent(request: str, *, mcp, llm=None, model: str = MODEL, max_step
     return result
 
 
-async def ask(request: str, **kwargs) -> AgentResult:
+async def ask(request: str, *, use_bank: bool = True, **kwargs) -> AgentResult:
     """Start the MCP server, run the agent once, and stop the server again."""
     # Reject malformed CLI input before starting a subprocess.
     request = Request(text=request).text
     async with Client(SERVER) as mcp:
-        return await run_agent(request, mcp=mcp, **kwargs)
+        return await run_agent(request, mcp=mcp, use_bank=use_bank, **kwargs)
+
+
+def save_question(item: Question) -> None:
+    """Append a reviewed lecture question from the CLI after explicit approval."""
+    # Check the slide again because the material may have changed during generation.
+    if output_error(item, tools.get_slide(item.section_id), course=True):
+        raise ToolError("The question no longer matches the cited slide.")
+    for saved in tools.bank_questions():
+        if saved.question.casefold() == item.question.casefold():
+            print("This question is already in the bank.")
+            return
+
+    # The student has seen the full answer and citation. Treat closed input as a refusal.
+    try:
+        approval = input("Save this question to data/question_bank.jsonl? [y/N] ")
+    except EOFError:
+        approval = ""
+    if approval.strip().lower() != "y":
+        print("Save cancelled.")
+        return
+    # Keep one JSON object per line, even if a teammate omitted the last newline.
+    with tools.BANK.open("a+", encoding="utf-8") as bank:
+        bank.seek(0)
+        existing = bank.read()
+        separator = "\n" if existing and not existing.endswith("\n") else ""
+        bank.write(separator + item.model_dump_json() + "\n")
+    print("Saved to data/question_bank.jsonl.")
 
 
 def main() -> None:
     """Show the workshop-style tool history, then the final result and any parsing error."""
     # Keep the workshop command available for the archived comparison.
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("--course", action="store_true", help="Use the DAI6 lectures in data/lectures")
+    mode = parser.add_mutually_exclusive_group()
+    mode.add_argument("--course", action="store_true", help="Use DAI6 lectures (default)")
+    mode.add_argument("--workshop", action="store_true", help="Use the fictional workshop regulations")
+    mode.add_argument("--bank", action="store_true", help="Check a saved question only")
+    parser.add_argument("--save", action="store_true", help="Generate a new question and offer to save it")
     parser.add_argument("topic", nargs="*", help="Topic for the practice question")
     args = parser.parse_args()
-    text = " ".join(args.topic) or ("hybrid search" if args.course else "retake fee")
+    if args.save and (args.bank or args.workshop):
+        parser.error("--save requires a new lecture question.")
+    text = " ".join(args.topic)
+    # A student can start without flags. The topic argument still works for scripts.
+    interactive = not text and not args.workshop
     try:
-        result = asyncio.run(ask(text, course=args.course))
+        if interactive:
+            text = input("What topic would you like to practise? ").strip()
+        if args.workshop:
+            result = asyncio.run(ask(text or "retake fee", course=False))
+        else:
+            result = asyncio.run(ask(text, use_bank=not args.save, bank_only=args.bank))
+    except EOFError:
+        return
+    except ToolError as exc:
+        sys.exit(str(exc))
     except ValidationError:
         sys.exit("Enter a topic of 3 to 200 characters.")
     # Print the step once even when the model asks for several tools in one response.
@@ -362,13 +499,19 @@ def main() -> None:
     # Explain each stop reason without displaying a rejected draft as a practice question.
     total = result.tokens if result.tokens is not None else "unknown"
     print(f"Step {result.steps} | {total} chat tokens total | {result.stopped_because}")
-    if result.question:
+    if result.question and not args.workshop:
+        source = "Question bank" if result.from_bank else "New question"
+        print(f"  {source} | Verified against {result.question.section_id}")
+        if interactive:
+            print(f"  {result.question.question}\n  {result.question.answer}")
+    elif result.question:
         print(f"  Accepted: the answer quotes the retrieved section {result.question.section_id}.")
     else:
         explanations = {
             "invalid_citation": "The cited section was not returned by a successful lookup.",
             "unsupported_answer": "The answer does not match a complete passage in the cited source.",
             "unrelated_question": "The question has no matching topic in the cited section.",
+            "off_topic": "The draft does not address the requested topic.",
             "unanswerable": "The answer does not supply the kind of fact the question asks for.",
             "unsafe_output": "The draft contains a link, markup, an unsupported amount or an unfamiliar code.",
             "missing_evidence": "No source section was retrieved.",
@@ -377,13 +520,17 @@ def main() -> None:
             "usage_unavailable": "The provider did not report token usage.",
             "invalid_output": "The model reply did not match the question schema.",
             "model_error": "The model request failed. See the error above.",
+            "verifier_rejected": "The second agent could not independently confirm the answer.",
+            "verifier_error": "The verifier could not complete its model call.",
+            "no_match": "No matching question in the bank.",
         }
         print(f"  {explanations[result.stopped_because]}")
 
-    # Keep the JSON summary for students who want to inspect the structured result.
-    print(json.dumps({"question": result.question.model_dump() if result.question else None,
-                      "steps": result.steps, "tokens": result.tokens,
-                      "stopped_because": result.stopped_because}, indent=2, ensure_ascii=False))
+    # The interactive prompt shows the pair once. Scripts still get structured output.
+    if not interactive or args.save:
+        print(json.dumps({"question": result.question.model_dump() if result.question else None,
+                          "steps": result.steps, "tokens": result.tokens,
+                          "stopped_because": result.stopped_because}, indent=2, ensure_ascii=False))
     # A malformed reply helps students diagnose JSON and schema errors. Keep it
     # separate from the accepted question and from drafts blocked by the guard.
     if result.stopped_because == "invalid_output":
@@ -391,6 +538,11 @@ def main() -> None:
         print(result.trajectory[-1]["preview"] if result.trajectory else "(no reply)")
     if result.question is None:
         sys.exit(1)
+    if (args.save or interactive) and not result.from_bank:
+        try:
+            save_question(result.question)
+        except (ToolError, OSError) as exc:
+            sys.exit(f"Could not save the question. {exc}")
 
 
 if __name__ == "__main__":

@@ -67,14 +67,21 @@ def grounded_in(answer: str, source: str, *, slide: bool = False) -> bool:
     return bool(re.search(r"(?:^|[.!?] )" + re.escape(quote) + ending, text))
 
 
-def relevant_question(question: str, section: SectionHit) -> bool:
-    """Check for a common subject. This is a lexical screen, not proof of answerability."""
-    # Ignore question scaffolding so words like "what" cannot establish a subject.
+def topic_words(text: str) -> set[str]:
+    """Keep the subject terms shared by the request, question and source."""
+    # Ignore instructions such as "explain" so they cannot make an unrelated draft pass.
     generic = {"what", "how", "why", "when", "where", "who", "can", "does", "do", "did",
                "will", "would", "should", "must", "if", "you", "your", "i", "my", "they",
-               "their", "according", "regulations", "scheldt", "polytechnic", "student", "students"}
-    subject = key_words(question) - generic
-    evidence = key_words(f"{section.source} {section.text}") - generic
+               "their", "according", "regulations", "scheldt", "polytechnic", "student", "students",
+               "explain", "describe", "define", "give", "tell", "me", "about", "write", "make",
+               "practice", "question", "questions", "example", "please", "topic", "meaning", "mean"}
+    # Match the lecture's full name and its abbreviation as a single concept.
+    text = re.sub(r"\bmodel context protocol\b", "mcp", text, flags=re.IGNORECASE)
+    text = re.sub(r"\bretrieval[- ]augmented generation\b", "rag", text, flags=re.IGNORECASE)
+    text = re.sub(r"\blarge language models?\b", "llm", text, flags=re.IGNORECASE)
+    # Keep the two metrics distinct before tokenization drops punctuation.
+    text = re.sub(r"\bpass\s*@\s*k\b", "passatmetric", text, flags=re.IGNORECASE)
+    text = re.sub(r"\bpass\s*\^\s*k\b", "passallmetric", text, flags=re.IGNORECASE)
     # Match simple plurals and common study terms, such as fee and cost.
     aliases = {"cost": "fee", "price": "fee", "pay": "fee", "money": "fee", "sick": "illness",
                "retaking": "retake", "retaken": "retake", "resit": "retake"}
@@ -85,10 +92,16 @@ def relevant_question(question: str, section: SectionHit) -> bool:
             word = word[:-1]
         return aliases.get(word, word)
 
-    return bool({normalize(word) for word in subject} & {normalize(word) for word in evidence})
+    return {normalize(word) for word in key_words(text) - generic}
 
 
-def output_error(question: Question, section: SectionHit, *, course: bool = False) -> str | None:
+def relevant_question(question: str, section: SectionHit) -> bool:
+    """Check for a common subject. This is a lexical screen, not proof of answerability."""
+    return bool(topic_words(question) & topic_words(f"{section.source} {section.text}"))
+
+
+def output_error(question: Question, section: SectionHit, *, course: bool = False,
+                 request: str | None = None) -> str | None:
     """Reject unsupported answers and unexpected payloads before displaying a question."""
     # A slide can contain references. Keep URLs and markup out of practice questions.
     # A lecture quotation may span several lines. Only the answer can contain
@@ -127,9 +140,12 @@ def output_error(question: Question, section: SectionHit, *, course: bool = Fals
             return "unsafe_output"
     if not grounded_in(question.answer, section.text, slide=course):
         return "unsupported_answer"
-    # Check only the question. The quoted answer would always match the source.
     if not relevant_question(question.question, section):
         return "unrelated_question"
+    # A true quote can answer the wrong topic. Compare the question with the
+    # student's request separately from its match with the cited passage.
+    if request is not None and not topic_words(request) & topic_words(question.question):
+        return "off_topic"
     # The workshop's fee, deadline and enrolment rules are specific to regulations.
     if not course and not answerable(question):
         return "unanswerable"

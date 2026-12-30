@@ -1,6 +1,6 @@
 # Course companion graphs
 
-Follow one internship question through the agent, then compare the two writers. The examples use the [saved evaluation rows](runs/eval_rows.jsonl). The [corrected scores](runs/regraded.json) use the same outputs with the updated grader.
+Follow one internship question through the workshop agent (`--workshop`), then compare the two writers. The examples use the [saved evaluation rows](runs/eval_rows.jsonl). The [corrected scores](runs/regraded.json) use the same outputs with the updated grader.
 
 ## 1. How the agent decides what to do
 

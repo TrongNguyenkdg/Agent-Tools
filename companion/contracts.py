@@ -44,3 +44,12 @@ class Question(BaseModel):
     question: str = Field(min_length=10, max_length=400)
     answer: str = Field(min_length=1, max_length=600)
     section_id: str = Field(min_length=3)
+
+
+class Verification(BaseModel):
+    """Keep the independent decision and its cost together for the agent and evaluator."""
+
+    accepted: bool
+    tokens: int | None
+    input_tokens: int | None
+    output_tokens: int | None

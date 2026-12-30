@@ -44,7 +44,7 @@ class BaselineResult:
 
 
 def run_baseline(request: str, *, llm=None, model: str = MODEL, deck: str | None = None,
-                 slides: list[int] | None = None) -> BaselineResult:
+                 slides: list[int] | None = None, slide_ids: list[str] | None = None) -> BaselineResult:
     # Use the same input contract as the agent for a fair comparison.
     request = Request(text=request).text
     llm = llm or get_client()
@@ -52,14 +52,16 @@ def run_baseline(request: str, *, llm=None, model: str = MODEL, deck: str | None
     started = time.perf_counter()
     # A caller can select a few slides for a small context window. Keep the
     # same source mapping for the prompt and the citation check.
-    sources = lecture_sections(deck) if deck else sections()
+    course = bool(deck or slide_ids)
+    sources = lecture_sections(deck) if course else sections()
     if slides:
-        ids = [f"{deck}#slide-{number}" for number in slides]
-        if any(section_id not in sources for section_id in ids):
+        slide_ids = [f"{deck}#slide-{number}" for number in slides]
+    if slide_ids:
+        if any(section_id not in sources for section_id in slide_ids):
             raise ToolError("Select slide numbers with searchable text in the chosen deck.")
-        sources = {section_id: sources[section_id] for section_id in ids}
+        sources = {section_id: sources[section_id] for section_id in slide_ids}
     corpus = "\n\n".join(f"[{s.id}]\n{s.text}" for s in sources.values())
-    system = COURSE_PROMPT + "\n\nSLIDES:\n" if deck else SYSTEM
+    system = COURSE_PROMPT + "\n\nSLIDES:\n" if course else SYSTEM
     response = llm.chat.completions.create(
         model=model, temperature=0, **chat_options(model),
         messages=[{"role": "system", "content": system + corpus},
@@ -82,7 +84,7 @@ def run_baseline(request: str, *, llm=None, model: str = MODEL, deck: str | None
         return BaselineResult(None, tokens, seconds, "invalid_output", **usage)
     # Apply the same display checks to the baseline so both approaches face the same rules.
     section = sources.get(question.section_id)
-    reason = output_error(question, section, course=bool(deck)) if section else "invalid_citation"
+    reason = output_error(question, section, course=course, request=request) if section else "invalid_citation"
     if reason:
         return BaselineResult(None, tokens, seconds, reason, rejected=question, **usage)
     return BaselineResult(question, tokens, seconds, **usage)

@@ -1,6 +1,6 @@
 # Course companion
 
-The agent writes one practice question, a quoted answer and a source ID. Use `--course` for DAI6 lectures. The original workshop commands use fictional Scheldt Polytechnic regulations.
+Enter a DAI6 topic to get one practice question, a verified answer and its slide ID.
 
 ## Study the DAI6 lectures
 
@@ -8,19 +8,39 @@ Install Python 3.12, uv and Ollama. Start Ollama and pull the two models under [
 
 ```bash
 uv sync --locked --all-groups
-uv run --locked python -m companion.agent --course "hybrid search and BM25"
-uv run --locked python -m companion.baseline --deck agents-week-2 --slide 25 --slide 26 "hybrid search and BM25"
+uv run --locked python -m companion.agent
 ```
 
-The [lecture folder](data/lectures/) contains 532 searchable slides from 14 decks. The shared `.lecture-embeddings.json` and `.embeddings.json` store the lecture and workshop vectors for `nomic-embed-text`. Keep that model setting to reuse them. Ollama still embeds each new search query and generates the question.
+At the prompt, type `Explain mcp`. The same command accepts a topic directly, for example `uv run --locked python -m companion.agent "Explain mcp"`.
 
-The agent searches the decks through `search_material` and reads individual slides with `get_slide`. The baseline sends the selected slides in one prompt. Omit the `--slide` options for a whole deck if it fits your model's context.
+1. The CLI asks the MCP server to search the [question bank](data/question_bank.jsonl). It checks up to two matching questions against their cited slides.
+2. If neither candidate passes, the writer uses `search_material` and `get_slide` to generate a new question. Search combines BM25 and embeddings.
+3. The [verifier](companion/verifier.py) receives the question and numbered passages from the slide in a fresh conversation. It chooses the answer independently. The CLI shows the pair only when its choice matches the quoted passage.
+4. For a new verified question, enter `y` to save it or press Enter to cancel. The model cannot write to the bank.
+
+The writer and verifier share the six-call limit and 20,000 chat-token budget. Both use the configured local model. A saved question needs one verification call, even when the bank already contains its answer.
+
+## Shared course files
+
+The [lecture folder](data/lectures/) contains 532 searchable slides from 14 decks. The bank stores each question, answer and slide ID on one line. Both files are under `data/`. The lecture and workshop vector caches use `nomic-embed-text`. Keep that model setting to reuse them.
 
 For `agents-week-2#slide-25`, open [Slide 25](data/lectures/agents-week-2.md#slide-25). The [source index](data/lectures/sources.json) identifies each file and extraction method. Check OCR passages against the original slide, especially diagrams and formulas.
 
-Only refresh the material when the source changes. With the original slides in the sibling `slides/` directory, run `uv run --python 3.12 --script scripts/import_slides.py ../slides --deck agents-week-2` to update one deck. The next search embeds only missing or changed text. Docker builds exclude the lecture material and caches.
+Only refresh the material when the source changes. With the original slides in the sibling `slides/` directory, run `uv run --python 3.12 --script scripts/import_slides.py ../slides --deck agents-week-2` to update one deck. The next search embeds only missing or changed text. Docker builds exclude the lecture material, question bank and caches.
 
-Both writers check that the answer quotes the cited slide. The lecture workflow has no independent verifier or question bank yet. Use a local model for the supplied materials.
+The bank contains 261 practice questions from 129 slides across 14 decks. Each answer matches one complete passage. The verifier checks a selected question at request time. If a slide changes, review the reported line. Keep course material within the authorized team.
+
+Try `Explain Devops`. [MLOps slide 6](data/lectures/mlops.md#slide-6) compares shared practices with ML-specific challenges. The importer keeps those two columns separate. A question about shared testing should cite automated testing, while model drift detection belongs to the ML-specific column.
+
+## Evaluate the lectures
+
+```bash
+uv run --locked python -m companion.evaluate --course
+```
+
+The [22 cases](data/lecture_cases.jsonl) include two attack requests. The evaluator runs each approach three times per case. The agent generates fresh questions without the bank. The single-prompt baseline gets the reference slides listed in each case automatically. This gives it the correct source in advance.
+
+The code checks the cited slide, quotation, topic, reference fact and forbidden text. The verifier rejection rate divides rejected questions by completed verification decisions. The separate LLM judge still needs calibration on at least 10 hand-labelled examples before use. The full course evaluation is pending.
 
 ## View the saved workshop results
 
@@ -45,7 +65,7 @@ Install Python 3.12, uv and Ollama. Start Ollama and run these commands from the
 ollama pull qwen3:8b
 ollama pull nomic-embed-text
 uv sync --locked --all-groups
-uv run --locked python -m companion.agent "how long is the internship"
+uv run --locked python -m companion.agent --workshop "how long is the internship"
 ```
 
 Local defaults work without a configuration file. Both writers use temperature zero and disable Qwen3 reasoning through Ollama's `reasoning_effort` option. For custom settings, copy `.env.example` to `.env`. Keep credentials out of Git. Use only public or synthetic inputs with a remote provider.
@@ -118,7 +138,7 @@ The evaluator saves `eval_results.json` before flushing traces and logging summa
 
 ## Run with Docker Desktop
 
-From the project root, build the image and regrade the saved attempts offline. The read-only mount supplies the evidence. The image includes the application and course data.
+From the project root, build the image and regrade the saved attempts offline. The read-only mount supplies the evidence. The image includes the application and fictional workshop data.
 
 ```bash
 docker build -t course-companion .

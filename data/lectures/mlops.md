@@ -69,22 +69,19 @@ Hogeschool
 Introduction
 MLOps vs DevOps
 Similarities
+Version control (Git)
+CI/CD pipelines
+Automated testing
+Containerization
+Monitoring & logging
 ML-Specific Challenges
-• Version control (Git)
-• Data versioning (not just code)
-• CI/CD pipelines
-• Model versioning
-• Automated testing
-• Experiment tracking
-• Containerization
-• Feature engineering
-• Monitoring & logging
-• Model drift detection
-• Retraining strategies
+Data versioning (not just code)
+Model versioning
+Experiment tracking
+Feature engineering
+Model drift detection
+Retraining strategies
 Code + Data + Model = More complexity than traditional software!
-KdG
-Karel de Grote
-Hogeschool
 
 ## Slide 7
 

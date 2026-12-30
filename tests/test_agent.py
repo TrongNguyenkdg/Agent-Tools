@@ -22,12 +22,12 @@ def read_fee():
     return reply(tool_calls=[call("get_section", '{"section_id": "retake-exams#retake-fee"}')])
 
 
-def run(request: str, llm, *, server=campus_server, **limits):
+def run(request: str, llm, *, server=campus_server, course=False, **limits):
     async def go():
         # Reuse the real in-process server for loop tests. Only the stdio integration
         # test requires an extra Python process, which is costly on a laptop.
         async with Client(server) as mcp:
-            return await run_agent(request, mcp=mcp, llm=llm, **limits)
+            return await run_agent(request, mcp=mcp, llm=llm, course=course, **limits)
     return asyncio.run(go())
 
 
@@ -49,6 +49,123 @@ def test_agent_calls_a_tool_then_answers():
     assert result.trajectory[0]["error"] is False
 
 
+def test_explain_mcp_defaults_to_lectures(monkeypatch, capsys):
+    from companion import agent, tools
+
+    # A bank hit needs one independent call and no writer or embedding request.
+    item = tools.search_questions("mcp")[0]
+    model = ScriptedLLM(["7"])
+    original = agent.ask
+    monkeypatch.setattr(agent, "ask", lambda topic, **kwargs: original(topic, llm=model, **kwargs))
+    monkeypatch.setattr(agent.sys, "argv", ["agent.py"])
+    monkeypatch.setattr("builtins.input", lambda prompt: "Explain mcp")
+    agent.main()
+    output = capsys.readouterr().out
+    assert item.section_id in output and "Question bank" in output
+    assert len(model.completions.calls) == 1
+    assert model.completions.calls[0]["tools"] is None
+
+
+def test_rejected_bank_question_falls_back_to_writer():
+    from companion import tools
+
+    # Reject the first saved question, then independently answer a fresh draft.
+    item = tools.search_questions("mcp")[1]
+    lookup = reply(tool_calls=[call("get_slide", json.dumps({"section_id": item.section_id}))])
+    model = ScriptedLLM(["NOT_IN_SOURCE", "NOT_IN_SOURCE", lookup, item.model_dump_json(), "17"])
+    result = run("Explain mcp", model, course=True, use_bank=True)
+    assert result.question == item and not result.from_bank
+    assert result.steps == 5 and result.tokens == 50
+    assert "verifier_rejected" in result.trajectory[0]["preview"]
+
+
+@pytest.mark.parametrize("response,reason", [
+    ("NOT_IN_SOURCE", "verifier_rejected"),
+    ("9", "verifier_rejected"),
+    ("0", "verifier_rejected"),
+    ("17. The client never connects to a server.", "verifier_rejected"),
+    (ConnectionError("offline"), "verifier_error"),
+    (reply(content="17", tokens=100), "budget"),
+    (reply(content="17", tokens=None), "usage_unavailable"),
+])
+def test_verifier_blocks_unconfirmed_answers(response, reason):
+    from companion import tools
+
+    # An answer about a different part of the same slide must still fail.
+    item = tools.search_questions("mcp")[1]
+    lookup = reply(tool_calls=[call("get_slide", json.dumps({"section_id": item.section_id}))])
+    model = ScriptedLLM([lookup, item.model_dump_json(), response])
+    result = run("mcp", model, course=True, token_budget=50)
+    assert result.question is None and result.stopped_because == reason
+    assert result.rejected == item
+
+
+def test_devops_rejects_an_ml_only_answer_and_tries_the_next_pair():
+    from companion import tools
+
+    # A passage under ML-specific challenges cannot verify a shared DevOps practice.
+    slide = tools.get_slide("mlops#slide-6")
+    assert slide.text.index("Automated testing") < slide.text.index("ML-Specific Challenges")
+    assert slide.text.index("Model drift detection") > slide.text.index("ML-Specific Challenges")
+    model = ScriptedLLM(["14", "6"])
+    result = run("Explain Devops", model, course=True, use_bank=True)
+    assert result.from_bank and result.question.answer == "Automated testing"
+    assert result.question.section_id == slide.id
+    assert result.steps == 2 and result.tokens == 20
+    assert "verifier_rejected" in result.trajectory[0]["preview"]
+
+
+def test_cli_saves_only_after_review_and_avoids_duplicates(monkeypatch, tmp_path, capsys):
+    from companion import agent, tools
+
+    # Use a real slide and an isolated bank. Only the model reply is scripted.
+    item = tools.bank_questions()[0]
+    bank = tmp_path / "bank.jsonl"
+    bank.touch()
+    monkeypatch.setattr(tools, "BANK", bank)
+    monkeypatch.setattr(agent, "SERVER", campus_server)
+    monkeypatch.setattr(agent.sys, "argv", ["agent.py", "--save", "Explain mcp"])
+    original = agent.ask
+
+    def ask(topic, **kwargs):
+        lookup = reply(tool_calls=[call("get_slide", json.dumps({"section_id": item.section_id}))])
+        return original(topic, llm=ScriptedLLM([lookup, item.model_dump_json(), "7"]), **kwargs)
+
+    monkeypatch.setattr(agent, "ask", ask)
+    monkeypatch.setattr("builtins.input", lambda prompt: "n")
+    agent.main()
+    assert bank.read_bytes() == b""
+    capsys.readouterr()
+
+    def approve(prompt):
+        # Confirm that the full question, answer and source appeared before approval.
+        output = capsys.readouterr().out
+        assert item.question in output and item.answer in output and item.section_id in output
+        return "y"
+
+    monkeypatch.setattr("builtins.input", approve)
+    agent.main()
+    agent.main()
+    assert tools.bank_questions() == [item]
+    assert "already in the bank" in capsys.readouterr().out
+
+
+def test_a_true_credit_rule_cannot_answer_an_mcp_request():
+    from companion.baseline import run_baseline
+    from companion.tools import get_section
+
+    # Reproduce the reported mismatch even when the workshop is explicitly selected.
+    section = get_section("ects-and-study-progress#study-progress-rule")
+    draft = json.dumps({"question": "What is the rule for a student who earns less than 50% of the credits "
+                                    "in their study contract?", "answer": section.text, "section_id": section.id})
+    read = reply(tool_calls=[call("get_section", json.dumps({"section_id": section.id}))])
+    agent = run("Explain mcp", ScriptedLLM([read, draft]))
+    baseline = run_baseline("Explain mcp", llm=ScriptedLLM([draft]))
+    for result in (agent, baseline):
+        assert result.stopped_because == "off_topic"
+        assert result.question is None
+
+
 def test_course_mode_uses_only_lecture_evidence(monkeypatch, tmp_path):
     from companion import tools
     from companion.baseline import run_baseline
@@ -64,7 +181,8 @@ def test_course_mode_uses_only_lecture_evidence(monkeypatch, tmp_path):
                         "answer": "Combine sparse and dense rankings", "section_id": "demo#slide-7"})
     # A complete bullet can be a valid quote even without a final full stop.
     search = reply(tool_calls=[call("search_material", '{"query":"hybrid search"}')])
-    model = ScriptedLLM([search, draft])
+    answer = "Combine sparse and dense rankings"
+    model = ScriptedLLM([search, draft, "2"])
     result = run("hybrid search", model, course=True)
     assert result.question.section_id == "demo#slide-7"
     assert {t["function"]["name"] for t in model.completions.calls[0]["tools"]} == {"search_material", "get_slide"}
@@ -72,9 +190,12 @@ def test_course_mode_uses_only_lecture_evidence(monkeypatch, tmp_path):
 
     # A paraphrase gets one correction request. A second paraphrase stays hidden.
     paraphrase = draft.replace("Combine sparse and dense rankings", "Use both kinds of rankings.")
-    retry = ScriptedLLM([search, paraphrase, draft])
-    assert run("hybrid search", retry, course=True).stopped_because == "answer"
-    assert "Combine sparse and dense rankings" in retry.completions.calls[-1]["messages"][-1]["content"]
+    retry = ScriptedLLM([search, paraphrase, draft.replace(answer, "2"), f"2. {answer}"])
+    accepted = run("hybrid search", retry, course=True)
+    assert accepted.question.answer == answer
+    assert answer in retry.completions.calls[-2]["messages"][-1]["content"]
+    assert len(retry.completions.calls[-1]["messages"]) == 1
+    assert retry.completions.calls[-1]["tools"] is None
     repeated = ScriptedLLM([search, paraphrase, paraphrase])
     failed = run("hybrid search", repeated, course=True)
     assert failed.stopped_because == "unsupported_answer" and failed.question is None
@@ -180,7 +301,7 @@ def run_cli(monkeypatch, capsys, replies, *, should_fail=False):
             return await run_agent(topic, mcp=mcp, llm=ScriptedLLM(replies), course=course)
 
     monkeypatch.setattr(agent, "ask", ask)
-    monkeypatch.setattr(agent.sys, "argv", ["agent.py", "retake fee"])
+    monkeypatch.setattr(agent.sys, "argv", ["agent.py", "--workshop", "retake fee"])
     if should_fail:
         with pytest.raises(SystemExit) as exc:
             agent.main()
@@ -410,7 +531,7 @@ def test_search_must_supply_a_complete_section(body, reason):
     search.usage = SimpleNamespace(total_tokens=12, prompt_tokens=8, completion_tokens=4)
     answer = reply(content=GOOD)
     answer.usage = SimpleNamespace(total_tokens=10, prompt_tokens=6, completion_tokens=4)
-    result = asyncio.run(run_agent("retake fee", mcp=SearchClient(), llm=ScriptedLLM([search, answer]),
+    result = asyncio.run(run_agent("retake fee", mcp=SearchClient(), llm=ScriptedLLM([search, answer]), course=False,
                                    max_steps=2))
     assert (result.input_tokens, result.output_tokens, result.embedding_tokens) == (14, 8, 25)
     if body:

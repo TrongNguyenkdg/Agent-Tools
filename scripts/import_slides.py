@@ -54,6 +54,30 @@ def odp_text(path: Path) -> list[str]:
     return slides
 
 
+def ocr_text(result) -> str:
+    """Keep the MLOps comparison columns together when OCR reads across rows."""
+    lines = list(result.txts or ())
+    # Only this layout has been checked against the original. Other slides keep
+    # their existing reading order, including diagrams and full-width captions.
+    if "MLOps vs DevOps" not in lines or "ML-Specific Challenges" not in lines:
+        return "\n".join(lines)
+    left = lines.index("Similarities")
+    right = lines.index("ML-Specific Challenges")
+    divider = (result.boxes[left][0][0] + result.boxes[right][0][0]) / 2
+    # The headings identify the columns. Keep the summary below both lists.
+    shared, specific, footer = [], [], []
+    for line, box in zip(lines[right + 1:], result.boxes[right + 1:], strict=True):
+        if line.startswith("• "):
+            column = shared if box[0][0] < divider else specific
+            column.append(line.removeprefix("• "))
+        elif line.startswith("Code + Data + Model"):
+            footer.append(line)
+    # Fail visibly if a new export changes the layout instead of losing evidence.
+    if not shared or not specific or not footer:
+        raise ValueError("Check the MLOps vs DevOps slide layout before importing.")
+    return "\n".join([*lines[:left], lines[left], *shared, lines[right], *specific, *footer])
+
+
 def extract(page, editable: str, ocr: RapidOCR) -> tuple[str, str]:
     """Recover text from screenshots and diagrams that have no editable paragraphs."""
     # Keep the original text blocks together. Sorting by vertical position
@@ -69,7 +93,7 @@ def extract(page, editable: str, ocr: RapidOCR) -> tuple[str, str]:
         pix = page.get_pixmap(dpi=120)
         pixels = np.frombuffer(pix.samples, dtype=np.uint8).reshape(pix.height, pix.width, 3)
         result = ocr(pixels)
-        recognized = "\n".join(result.txts or ())
+        recognized = ocr_text(result)
         if len(recognized) > len(text):
             text, method = recognized, "ocr"
     # Remove recurring lecture banners and page numbers from the evidence.

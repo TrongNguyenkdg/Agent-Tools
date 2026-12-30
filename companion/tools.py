@@ -4,14 +4,19 @@ The MCP server exposes them (companion/mcp_server.py). Each docstring is what th
 to decide when to call a tool. Mistakes the model can fix raise ToolError with a helpful message.
 """
 
+import re
 from pathlib import Path
+
+from pydantic import ValidationError
 
 from companion import campus
 from companion.campus import ToolError
-from companion.contracts import CourseDetail, CourseSummary, SectionHit
+from companion.contracts import CourseDetail, CourseSummary, Question, SectionHit
+from companion.evidence import output_error, topic_words
 from companion.retrieval import LECTURES, Retriever, load_chunks
 
 CACHE = Path(__file__).parent.parent / ".embeddings.json"
+BANK = LECTURES.parent / "question_bank.jsonl"
 MAX_RESULTS = 10
 YEARS = {1, 2, 3}
 
@@ -76,6 +81,9 @@ def search_material(query: str, k: int = 4) -> list[SectionHit]:
     """Search the DAI6 lectures by topic. Return slide IDs, lecture titles and slide text."""
     if not query.strip():
         raise ToolError("The query is empty. Give a topic such as 'hybrid search'.")
+    # The full term brings the definition slide above slides that only mention MCP.
+    if re.fullmatch(r"(?:explain\s+|what is\s+)?mcp\??", query.strip(), re.IGNORECASE):
+        query = "Model Context Protocol (MCP)"
     # A warm index charges only the query. A cold index also counts its build.
     if _lecture_retriever is not None:
         _lecture_retriever.embedding_tokens = 0
@@ -90,6 +98,43 @@ def get_slide(section_id: str) -> SectionHit:
     if slide is None:
         raise ToolError("Unknown slide ID. Use search_material to find the slide.")
     return slide
+
+
+def bank_questions() -> list[Question]:
+    """Read the shared bank and check every entry against the current slides."""
+    # Read the deck files once per lookup so a refreshed slide cannot leave stale answers.
+    slides = lecture_sections()
+    try:
+        lines = BANK.read_text(encoding="utf-8").splitlines()
+    except (OSError, UnicodeError) as exc:
+        raise ToolError("Cannot read data/question_bank.jsonl as UTF-8.") from exc
+
+    questions = []
+    for number, line in enumerate(lines, start=1):
+        if not line.strip():
+            continue
+        # Report the line to repair without echoing untrusted file contents.
+        try:
+            item = Question.model_validate_json(line)
+        except ValidationError as exc:
+            raise ToolError(f"Invalid question bank entry on line {number}.") from exc
+        slide = slides.get(item.section_id)
+        if slide is None or output_error(item, slide, course=True):
+            raise ToolError(f"Check the citation and answer on question bank line {number}.")
+        questions.append(item)
+    return questions
+
+
+def search_questions(query: str = "", k: int = 10) -> list[Question]:
+    """Find saved DAI6 candidates and slide IDs. Verify each pair before displaying it."""
+    # Reuse the writer's topic vocabulary so both MCP and Model Context Protocol match.
+    words = topic_words(query)
+    # Prefer the question covering the most requested terms. A single shared word
+    # such as "search" should not outrank a direct match for "hybrid search".
+    matches = [item for item in bank_questions()
+               if not query.strip() or words & topic_words(f"{item.question} {item.answer}")]
+    matches.sort(key=lambda item: len(words & topic_words(item.question)), reverse=True)
+    return matches[:min(max(k, 1), MAX_RESULTS)]
 
 
 def get_section(section_id: str) -> SectionHit:

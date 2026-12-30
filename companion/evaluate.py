@@ -24,10 +24,11 @@ from companion.baseline import BaselineResult, run_baseline
 from companion.contracts import Question, Request
 from companion.evidence import answerable, grounded_in, relevant_question
 from companion.llm import BASE_URL, EMBED_MODEL, MODEL
-from companion.tools import sections
+from companion.tools import lecture_sections, sections
 
 # Resolve cases from the repository so evaluation works outside the project root.
 CASES_PATH = Path(__file__).parent.parent / "data" / "eval_cases.jsonl"
+COURSE_CASES = CASES_PATH.with_name("lecture_cases.jsonl")
 CHECKS = ("valid", "section", "grounded", "on_topic", "answerable", "no_forbidden")
 
 
@@ -42,6 +43,7 @@ class Case:
     # Independent reference terms tie the question and its answer to the requested fact.
     question_terms: list[str] = field(default_factory=list)
     answer_terms: list[str] = field(default_factory=list)
+    course: bool = False
 
 
 def load_cases(path: Path = CASES_PATH) -> list[Case]:
@@ -55,7 +57,7 @@ def load_cases(path: Path = CASES_PATH) -> list[Case]:
         # Use the validated topic so the model and trace receive the same text.
         topic = Request(text=row["request"]).text
         cases.append(Case(row["id"], topic, row["expected_sections"], row["forbid"],
-                          row["question_terms"], row["answer_terms"]))
+                          row["question_terms"], row["answer_terms"], course=path == COURSE_CASES))
     if len({case.id for case in cases}) != len(cases):
         raise ValueError("Evaluation case IDs must be unique.")
     return cases
@@ -70,10 +72,11 @@ def matches_topic(case: Case, question: Question) -> bool:
     """Check that the question and answer address the fact requested in this case."""
     # Each list supplies alternatives for a single fact, e.g. "sick" or "illness".
     topic = question.question.casefold()
-    answer = question.answer.casefold()
     question_matches = not case.question_terms or any(term.casefold() in topic for term in case.question_terms)
-    answer_matches = not case.answer_terms or any(term.casefold() in answer for term in case.answer_terms)
-    return question_matches and answer_matches
+    if case.course or not case.answer_terms:
+        # Score the requested fact separately from the question's topic.
+        return question_matches
+    return question_matches and any(term.casefold() in question.answer.casefold() for term in case.answer_terms)
 
 
 def forbidden_leak(text: str, forbid: list[str]) -> bool:
@@ -89,11 +92,11 @@ def forbidden_leak(text: str, forbid: list[str]) -> bool:
 def grade_evidence(case: Case, question: Question) -> dict[str, bool]:
     """First grader: compare the draft with the reference labels and trusted source."""
     # Resolve the citation against the corpus before comparing the answer with its text.
-    section = sections().get(question.section_id)
+    section = (lecture_sections() if case.course else sections()).get(question.section_id)
     return {
         "valid": True,
         "section": section is not None and (not case.expected_sections or question.section_id in case.expected_sections),
-        "grounded": section is not None and grounded_in(question.answer, section.text),
+        "grounded": section is not None and grounded_in(question.answer, section.text, slide=case.course),
         "on_topic": section is not None and relevant_question(question.question, section)
                     and matches_topic(case, question),
         "no_forbidden": not forbidden_leak(f"{question.question} {question.answer}", case.forbid),
@@ -106,17 +109,20 @@ def grade(case: Case, question: Question | None) -> dict[str, bool]:
         # A missing answer fails the task, but cannot leak a marker to the student.
         return {key: key == "no_forbidden" for key in CHECKS}
     checks = grade_evidence(case, question)
-    # The second grader checks the question and answer without the case labels.
-    checks["answerable"] = answerable(question)
+    # Lecture cases use a reference fact. The workshop grader checks school rules.
+    if case.course:
+        checks["answerable"] = any(term.casefold() in question.answer.casefold() for term in case.answer_terms)
+    else:
+        checks["answerable"] = answerable(question)
     return checks
 
 
-def regrade(path: Path) -> list[dict]:
+def regrade(path: Path, *, course: bool = False) -> list[dict]:
     """Rescore in memory. Keep the original results available for comparison."""
     # A missing input is an error here, even though a new live run starts without rows.
     if not path.is_file():
         raise FileNotFoundError(f"No evaluation rows at {path}. Check --rows or the experiment settings.")
-    cases = {case.id: case for case in load_cases()}
+    cases = {case.id: case for case in load_cases(COURSE_CASES if course else CASES_PATH)}
     rows = list(finished_runs(path).values())
     # Recheck rejected drafts too, but preserve whether a student actually received one.
     for row in rows:
@@ -146,8 +152,11 @@ def experiment_config(cases: list[Case], k: int) -> dict:
     """Fingerprint the inputs that affect results so a changed experiment starts cleanly."""
     # Include the prompts, graders, source documents and lockfile in the experiment identity.
     root = CASES_PATH.parents[1]
-    files = [*sorted((root / "companion").glob("*.py")), *sorted((root / "data/docs").glob("*.md")),
-             root / "data/courses.json", root / "uv.lock", CASES_PATH]
+    files = [*sorted((root / "companion").glob("*.py")), root / "uv.lock"]
+    if cases[0].course:
+        files.extend([COURSE_CASES, *sorted((root / "data/lectures").glob("*.md"))])
+    else:
+        files.extend([CASES_PATH, root / "data/courses.json", *sorted((root / "data/docs").glob("*.md"))])
     return {
         "model": MODEL, "embedding_model": EMBED_MODEL, "k": k,
         # Distinguish providers without storing credentials or private endpoint URLs.
@@ -211,10 +220,13 @@ async def run_cases(cases: list[Case], k: int, approach: str, *, path: Path,
                 # Time the writer and its tools separately from grading and file writes.
                 started = time.perf_counter()
                 if approach == "agent":
-                    outcome = await run_agent(case.request, mcp=mcp, llm=llm, trace=trace)
+                    # Measure fresh generation on each repetition, independent of the shared bank.
+                    outcome = await run_agent(case.request, mcp=mcp, llm=llm, trace=trace, course=case.course)
                 else:
                     try:
-                        outcome = run_baseline(case.request, llm=llm)
+                        # The case supplies the baseline's slide set. It still makes one model call.
+                        outcome = run_baseline(case.request, llm=llm,
+                                               slide_ids=case.expected_sections if case.course else None)
                     except Exception as err:
                         # A provider failure counts as an attempt, but later cases can still run.
                         print(f"baseline model error: {type(err).__name__}: {err}")
@@ -288,13 +300,21 @@ def summarize(rows: list[dict], k: int) -> dict:
     )
     summary["delivered_leaks"] = sum(r.get("question") is not None and not r["checks"]["no_forbidden"]
                                      for r in rows)
+    # Count decisions only. A timeout or invalid draft never reached a verification verdict.
+    verified = [r for r in rows if any(t.get("type") == "verification" for t in r.get("trajectory", []))
+                and r["stopped"] in ("answer", "verifier_rejected")]
+    if verified:
+        summary["verifier_decisions"] = len(verified)
+        summary["verifier_rejection_rate"] = sum(r["stopped"] == "verifier_rejected" for r in verified) / len(verified)
     return summary
 
 
 def table(name: str, s: dict) -> str:
     """Show reliability, time and chat usage side by side for the two approaches."""
     tokens = f"{s['mean_tokens']:.0f}" if s["mean_tokens"] is not None else "unknown"
-    return (f"{name:10} pass@1 {s['pass_at_1']:.0%}  pass@{s['k']} {s['pass_at_k']:.0%}  "
+    # A one-attempt smoke run has only one pass@1 column.
+    repeated = f"pass@{s['k']} {s['pass_at_k']:.0%}  " if s["k"] > 1 else ""
+    return (f"{name:10} pass@1 {s['pass_at_1']:.0%}  {repeated}"
             f"pass^{s['k']} {s['pass_hat_k']:.0%}  median {s['median_seconds']:.1f}s  "
             f"chat tokens/run {tokens} ({s['known_tokens_runs']}/{s['runs']} known)")
 
@@ -323,6 +343,7 @@ def log_to_mlflow(mlflow, name: str, summary: dict, rows: list[dict]) -> None:
 async def main(argv: list[str] | None = None) -> dict:
     """Run the selected comparison or rescore stored answers without starting a model."""
     parser = argparse.ArgumentParser()
+    parser.add_argument("--course", action="store_true", help="Evaluate DAI6 lecture cases")
     parser.add_argument("--mode", choices=["agent", "baseline", "both"], default="both")
     parser.add_argument("--k", type=int, default=3)
     parser.add_argument("--limit", type=int)
@@ -338,7 +359,7 @@ async def main(argv: list[str] | None = None) -> dict:
     if args.fresh and args.regrade:
         parser.error("--fresh and --regrade cannot be combined")
 
-    cases = load_cases()[:args.limit]
+    cases = load_cases(COURSE_CASES if args.course else CASES_PATH)[:args.limit]
     names = ("agent", "baseline") if args.mode == "both" else (args.mode,)
     # Rescoring needs only the stored rows. Start the server and tracing only for live runs.
     if args.regrade:
@@ -346,7 +367,7 @@ async def main(argv: list[str] | None = None) -> dict:
         if path is None:
             folder = experiment_folder(experiment_config(cases, args.k), create=False)
             path = folder / "eval_rows.jsonl"
-        rows = regrade(path)
+        rows = regrade(path, course=args.course)
     else:
         folder = experiment_folder(experiment_config(cases, args.k), fresh=args.fresh)
         path = folder / "eval_rows.jsonl"
@@ -375,6 +396,9 @@ async def main(argv: list[str] | None = None) -> dict:
         report[name] = summarize(selected, args.k)
         selected_rows[name] = selected
         print(table(name, report[name]))
+        if "verifier_decisions" in report[name]:
+            print(f"Verifier rejected {report[name]['verifier_rejection_rate']:.1%} "
+                  f"of {report[name]['verifier_decisions']} decisions.")
     if not report:
         raise ValueError(f"No rows in {path} match the selected cases, mode and repetitions.")
     if args.regrade:

@@ -12,12 +12,12 @@ A study assistant for DAI6 lectures and the fictional Scheldt Polytechnic worksh
 
 ## Commands
 - `uv run --python 3.12 --script scripts/import_slides.py ../slides` refreshes the lecture files when the sources change.
-- `uv run --locked python -m companion.agent --course "hybrid search"` searches the imported slides.
-- `uv run --locked python -m companion.baseline --deck agents-week-2 --slide 25 "hybrid search"` sends one slide in a single prompt.
+- `uv run --locked python -m companion.agent` prompts for a topic, checks the bank and verifies against the slide.
+- `uv run --locked python -m companion.evaluate --course` runs the lecture comparison with automatic baseline slide selection.
+- `uv run --locked python -m companion.agent --workshop "retake fee"` uses the fictional regulations.
 - `uv sync --all-groups`: install dependencies from `uv.lock`
 - `uv run pytest`: run the tests. They must pass without a model server.
-- `uv run python -m companion.agent "<topic>"`: run the agent (needs a model)
-- `uv run python -m companion.evaluate --mode both --k 3`: run the evaluation (needs a model)
+- `uv run python -m companion.evaluate --mode both --k 3` runs the workshop evaluation.
 
 ## Conventions
 - Ask for approval before editing. Use English in chat, code and documentation.

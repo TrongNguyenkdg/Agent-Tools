@@ -33,7 +33,7 @@ def build(chunks: list[Chunk], client, model: str = MODEL) -> Report:
         # A malformed reply cannot be checked, so exclude it from the rejection rate.
         if draft is None:
             report.unparsed += 1
-        elif verify(draft, chunk, client, model):
+        elif verify(draft, chunk, client, model).accepted:
             report.accepted.append(draft)
         else:
             report.rejected += 1
