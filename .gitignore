@@ -7,3 +7,10 @@ mlruns/
 mlflow.db
 eval_results.json
 eval_rows.jsonl
+# Generated evidence and caches belong to the local experiment, not the source tree.
+/runs/
+smoke-results/
+mlartifacts/
+# Keep only the reviewed report evidence under docs, never the active run directory.
+!docs/runs/eval_rows.jsonl
+!docs/runs/eval_results.json
