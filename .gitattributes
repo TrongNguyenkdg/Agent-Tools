@@ -1,0 +1,6 @@
+# Use the same text bytes on Windows and Linux for evaluation fingerprints.
+* text=auto eol=lf
+
+# Preserve report files as binary data and disable text conversion.
+*.docx binary !eol
+*.pdf binary !eol
