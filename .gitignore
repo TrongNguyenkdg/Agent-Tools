@@ -19,8 +19,14 @@ __pycache__/
 .coverage
 htmlcov/
 
-# Keep generated files at the project root separate from shared evidence in docs/runs/.
-/.embeddings.json
+# Share the reviewed lecture Markdown and the two prebuilt indices.
+# Keep original slide exports and interrupted imports outside Git.
+/slides/
+*.odp
+/data/lectures/*.tmp
+/.lecture-embeddings.tmp
+
+# Local experiment files stay separate from shared evidence in docs/runs/.
 /mlruns/
 /mlartifacts/
 /mlflow.db

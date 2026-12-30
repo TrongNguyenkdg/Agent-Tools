@@ -7,6 +7,10 @@ eval_results.json
 __pycache__
 .git
 # Exclude local evaluation data and student documents from the distributable image.
+data/lectures/
+.lecture-embeddings.json
+*.odp
+*.pdf
 *.docx
 eval_rows*.jsonl
 rows_to_check.txt

@@ -4,3 +4,7 @@
 # Preserve report files as binary data and disable text conversion.
 *.docx binary !eol
 *.pdf binary !eol
+
+# Vector caches are single-line JSON. Avoid huge diffs and conflicting merges.
+/.embeddings.json binary !eol
+/.lecture-embeddings.json binary !eol
