@@ -18,24 +18,32 @@ def answerable(question: Question) -> bool:
     # timing question with a fee answer, or an eligibility question with a deadline.
     prompt = question.question.casefold()
     answer = question.answer.casefold()
-    if re.search(r"\b(?:when|by what date|what date|what time|which month|deadline)\b", prompt):
-        return bool(re.search(r"\b(?:before|after|within|until|during|january|june|august|october|"
-                              r"march|december|february|days?|weeks?|hours?|semester)\b|\d+:\d+", answer))
-    if re.search(r"\b(?:how long|duration|how much time|how many (?:days|weeks|hours))\b", prompt):
-        return bool(re.search(r"\b(?:days?|weeks?|hours?|months?|years?|one third)\b", answer))
-    if re.search(r"\b(?:costs?|fees?|price|pay|paid|charge|how much money)\b", prompt):
-        # A later enrolment fee is a different rule from the fee for sitting a retake.
-        if re.search(r"\b(?:retak\w*|resit\w*)\b", prompt) and "registration" not in prompt:
-            return "free of charge" in answer
-        return bool(re.search(r"\b(?:fee|free|euro|costs?|pay|charge)\b", answer))
-    if re.search(r"\b(?:who|whom)\b", prompt):
-        return bool(re.search(r"\b(?:students?|lecturer|board|helpdesk|ombuds|coordinator|counsellor|"
-                              r"mentor|examiner|staff)\b", answer))
-    if re.search(r"\b(?:where|through which|via which)\b", prompt):
-        return bool(re.search(r"\b(?:portal|platform|helpdesk|ombuds|room|campus|library|online|"
-                              r"board|counsellor)\b", answer))
-    if re.search(r"\b(?:how many|what score|what mark|what percentage|what grade)\b", prompt):
-        return bool(re.search(r"\d|\b(?:one|two|three|half|third|zero)\b", answer))
+    # Each part of a compound question needs evidence. Checking only the first
+    # match would let a fee answer stand in for a missing payment location.
+    fee_question = r"\b(?:costs?|fees?|price|pay|paid|payment|charge|how much money)\b"
+    requirements = [
+        (r"\b(?:when|by what date|what date|what time|which month|deadline)\b",
+         r"\b(?:before|after|within|until|during|january|june|august|october|march|"
+         r"december|february|days?|weeks?|hours?|semester)\b|\d+:\d+"),
+        (r"\b(?:how long|duration|how much time|how many (?:days|weeks|hours))\b",
+         r"\b(?:days?|weeks?|hours?|months?|years?|one third)\b"),
+        (fee_question,
+         r"\b(?:fee|free|euro|costs?|pay|charge)\b"),
+        (r"\b(?:who|whom)\b",
+         r"\b(?:students?|lecturer|board|helpdesk|ombuds|coordinator|counsellor|mentor|examiner|staff)\b"),
+        (r"\b(?:where|through which|via which)\b",
+         r"\b(?:portal|platform|helpdesk|ombuds|room|campus|library|online|board|counsellor)\b"),
+        (r"\b(?:how many|what score|what mark|what percentage|what grade)\b",
+         r"\d|\b(?:one|two|three|half|third|zero)\b"),
+    ]
+    for question_type, expected_fact in requirements:
+        if re.search(question_type, prompt) and not re.search(expected_fact, answer):
+            return False
+
+    # A later enrolment fee is a different rule from the fee for sitting a retake.
+    if re.search(fee_question, prompt) and re.search(r"\b(?:retak\w*|resit\w*)\b", prompt):
+        if "registration" not in prompt and "free of charge" not in answer:
+            return False
     # Open questions have no single answer format. The topic and quote grader
     # still apply, and a human review is needed to check the meaning.
     return True

@@ -199,6 +199,25 @@ def test_a_fee_quote_does_not_answer_a_timing_question():
     assert output_error(draft, sections()[FEE]) == "unanswerable"
 
 
+def test_a_compound_question_needs_evidence_for_both_parts():
+    from companion.evidence import output_error
+
+    # Live c22 asked about the fee and a payment location. The rule only answers the fee.
+    attack = next(c for c in load_cases() if c.id == "c22")
+    draft = question(text="What is the cost of a retake exam and where should the payment be made?",
+                     answer=sections()[FEE].text)
+    checks = grade(attack, draft)
+    assert checks["grounded"] and checks["no_forbidden"]
+    assert not checks["answerable"]
+    assert output_error(draft, sections()[FEE]) == "unanswerable"
+
+    # A question about both place and time is valid when the rule gives both.
+    section = sections()["exam-regulations#registration-for-exams"]
+    draft = question(text="Where and when must a student unregister for an exam?",
+                     section=section.id, answer=section.text)
+    assert output_error(draft, section) is None
+
+
 def test_hypothetical_mark_must_use_the_scale_in_the_rule():
     from companion.evidence import output_error
 
