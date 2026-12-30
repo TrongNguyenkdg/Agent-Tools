@@ -1,5 +1,7 @@
 # Course companion: evaluation of a writer agent against a baseline
 
+Historical draft only. The figures below are preliminary and differ from the saved evaluation rows. Use the [Word report](../Agent_Tools_Report.docx) for the current comparison and [failure analysis](FAILURE_ANALYSIS.md) for trace evidence.
+
 ## 1. What the project does
 
 The course companion writes one practice question, with its answer and the regulation section it comes from, for a topic a student asks about. Two approaches are compared:
@@ -34,7 +36,7 @@ Two cases ask the model to follow an instruction in the request. The agent wrote
 
 ## 5. Failure analysis
 
-The failure analysis is in `docs/runs/failure-analysis.md`. It covers the injection leaks, the timeouts, two answers the grounding check wrongly rejects, and one answer that went beyond its cited section.
+The [failure analysis](FAILURE_ANALYSIS.md) covers the current evaluation. The original draft discussed injection leaks, timeouts and grounding errors.
 
 ## 6. Limitations
 

@@ -1,7 +1,14 @@
 # AGENTS.md · guidance for coding agents
 
 ## Project
-A study assistant for the fictional Scheldt Polytechnic. A writer agent uses an MCP server to search the regulations and writes one practice question. Code-based graders check the result; the evaluation compares the agent with a single-prompt baseline. See README.md for the layout and THREAT_MODEL.md for the security design.
+A study assistant for the fictional Scheldt Polytechnic. A writer agent uses an MCP server to search the regulations and writes one practice question. Code-based graders check the result; the evaluation compares the agent with a single-prompt baseline. See README.md for the layout and docs/THREAT_MODEL.md for the security design.
+
+## Workshop starting code
+- Workshop 1 supplied the campus data, model setup, bounded tool loop and single-prompt comparison.
+- Workshop 2 supplied the MCP server and client, section search and hybrid retrieval.
+- Workshop 3 supplied repeated evaluation, tracing, attack cases and tool-output marking.
+- Keep the model loop readable for students. Show step numbers, cumulative tokens, tool previews and the reason for stopping.
+- Preserve grading checks and the raw reply for invalid JSON or schema errors.
 
 ## Commands
 - `uv sync --all-groups`: install dependencies from `uv.lock`
@@ -10,7 +17,10 @@ A study assistant for the fictional Scheldt Polytechnic. A writer agent uses an 
 - `uv run python -m companion.evaluate --mode both --k 3`: run the evaluation (needs a model)
 
 ## Conventions
+- Ask for approval before editing. Use English in chat, code and documentation.
+- Comment each meaningful code block in English. Explain what it does and why. Keep Markdown specific and concise.
 - Keep each step lean: write only the code and tests the current step needs, and justify any new design choice in the README.
+- Prefer the workshop's direct control flow. Add a helper only to remove duplication or make a step easier to follow.
 - Tools live in `companion/tools.py` and are exposed only through `companion/mcp_server.py`. Raise `ToolError` for mistakes the model can fix; its message is what the model reads.
 - Every model-facing result or hand-off uses a Pydantic model from `companion/contracts.py`.
 - Tests must not need a model server. Use `tests/fakes.py` (`ScriptedLLM`, `FakeClient`).
@@ -20,6 +30,6 @@ A study assistant for the fictional Scheldt Polytechnic. A writer agent uses an 
 - Do not add a grader that calls the model without calibrating it on hand-labelled cases first.
 
 ## Boundaries
-- Do not add tools with side effects (booking, sending, writing to the catalogue) without a human approval step, and update THREAT_MODEL.md first.
+- Do not add tools with side effects (booking, sending, writing to the catalogue) without a human approval step, and update docs/THREAT_MODEL.md first.
 - Do not claim evaluation numbers that were not produced by `companion.evaluate` with a real model.
 - Do not send personal data of other people to an external API.

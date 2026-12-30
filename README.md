@@ -1,186 +1,94 @@
-<<<<<<< HEAD
-# Course companion · DAI6 agent project
+# Course companion
 
-A study assistant for the fictional Scheldt Polytechnic. Given a topic, a writer agent searches the study regulations through its own MCP server, reads the relevant section, and writes one practice question with its expected answer. Every result is graded with code, and the evaluation compares the agent with a single-prompt baseline.
+The agent writes one practice question, an answer and a source ID from the fictional Scheldt Polytechnic regulations. The baseline uses one prompt with the full corpus.
 
-## Run
+## Start
 
-```bash
-cp .env.example .env              # check LLM_BASE_URL and LLM_MODEL
-uv sync --all-groups              # first time only; uses uv.lock
-uv run pytest                     # 44 tests, no model server needed
-```
-
-With a local model (`ollama pull qwen3:8b` and `ollama pull nomic-embed-text`):
+Install Python 3.12, uv and Ollama. Start Ollama and run these commands from the project root.
 
 ```bash
-uv run python -m companion.agent "retake fee"                  # one question, from the agent
-uv run python -m companion.evaluate --mode both --k 3          # agent vs baseline, 22 cases x 3 runs
-uv run mlflow ui --backend-store-uri sqlite:///mlflow.db       # view the runs (http://localhost:5000)
-uv run mcp dev companion/mcp_server.py                         # the MCP server in the Inspector
+ollama pull qwen3:8b
+ollama pull nomic-embed-text
+uv sync --locked --all-groups
+uv run --locked python -m companion.agent "how long is the internship"
 ```
 
-Docker (extra credit, not yet built in this environment): see `Dockerfile`. The model runs on the host, so set `LLM_BASE_URL` to the host address.
+Local defaults work without a configuration file. Both writers use temperature zero and disable Qwen3 reasoning through Ollama's `reasoning_effort` option. For custom settings, copy `.env.example` to `.env`. Keep credentials out of Git. Use only public or synthetic inputs with a remote provider.
 
 ## How it works
 
-```
-request ──> writer agent (companion/agent.py)
-              │  loop: model decides which tool to call; limits: 6 steps, 20k tokens
-              ▼
-          MCP client ──stdio──> MCP server (companion/mcp_server.py)
-                                  search_regulations · get_section · search_courses · get_course
-                                  └─ companion/tools.py (plain Python, typed results)
-              ▼
-          Question (validated) ──> grader (companion/evaluate.py, code only)
-```
-
-The baseline (`companion/baseline.py`) puts every regulation section in one prompt and makes one call. The evaluation runs both on the same cases.
-
-## Layout
-
-```
-companion/
-  agent.py        writer agent: loop, limits, trajectory, tool-output marking
-  mcp_server.py   the four tools as an MCP server
-  tools.py        the tools as plain Python functions
-  contracts.py    Pydantic models: Request, Question, section and course results
-  baseline.py     one prompt with all sections in context
-  evaluate.py     harness: k runs per case, four code checks, pass@1, pass@k, pass^k, MLflow
-  retrieval.py    regulations chunked per section; BM25, dense and hybrid search
-  llm.py          model and embedding settings (any OpenAI-compatible provider)
-  campus.py       course catalogue functions
-  generator.py    fixed pipeline: one question per section (kept as an earlier design)
-  verifier.py     fixed pipeline: answers from the source only
-  pipeline.py     runs generator and verifier over all sections
-data/
-  courses.json, rooms.json      the catalogue
-  docs/                         the ten regulation documents
-  qa.jsonl                      20 retrieval questions (workshop 2)
-  eval_cases.jsonl              22 evaluation cases: 20 ordinary, 2 attacks
-tests/                          pytest: tools, MCP over stdio, agent loop, grading, pipeline, retrieval
-THREAT_MODEL.md                 threats, defences, what is still open
+```mermaid
+flowchart LR
+    A[Topic] --> B[Writer agent]
+    B --> C[MCP client]
+    C <--> D[Read-only MCP server]
+    D --> E[Regulations and catalogue]
+    B --> F[Validate question and evidence]
+    F --> G[Question or rejection]
+    A --> H[Single-prompt baseline]
+    H --> F
 ```
 
-## What was reused from the workshops
+The writer has six model calls and a 20,000 chat-token budget. It must read the cited section through `search_regulations` or `get_section`. A failed lookup or a catalogue result cannot establish a citation. The agent checks usage before executing tools or accepting the final reply.
 
-| Part | Source | Change |
-|---|---|---|
-| `llm.py` | workshops 1 to 3 | adds the embedding model |
-| `campus.py` | workshops 1 to 3 | keeps the two course functions only |
-| `retrieval.py` | workshop 3 `rag.py` | the forum folder is removed; the embedding cache path is passed in |
-| `mcp_server.py` | workshop 2 `campus_server.py` | our own tools and error handling; the workshop's MCP API |
-| `agent.py` | workshop 2 `mcp_agent.py` loop | adds limits, trajectory, validation and tool-output marking |
-| `evaluate.py` | workshop 3 `eval.py` | our four code checks and pass^k instead of an LLM judge |
-| `data/` | workshops 1 to 3 | regulations copied with bare file names, which the chunk IDs depend on |
+The tools are `search_regulations`, `get_section`, `search_courses` and `get_course`. The client starts the server over stdio. Tool results are marked as data. The application rejects unsupported quotations, unrelated questions, links and unfamiliar codes before displaying a result.
 
-## Status
+### Follow a retake fee request
 
-- **Done and tested offline:** tools, MCP server over stdio, agent loop with limits and error handling, grading, pass@k and pass^k, the baseline, the fixed pipeline, retrieval.
-- **Written but not yet run with a model:** the agent's answers, the evaluation numbers, and the attack results. The model server is not available in the environment where this was built, so these numbers are not in the report yet.
-- **Not built here:** the Docker image and the GitHub Actions workflow. Docker was not running in this environment, and the CI file has not been run on GitHub.
-- **Not included:** an LLM judge. The four checks are all code-based, so the judge calibration step is not needed. If we add a judge later, it needs at least 10 hand-labelled cases.
+The [agent test](tests/test_agent.py) uses a scripted model and a real MCP server. Its two-step example shows how the writer accepts a citation. Tool time varies by run.
 
-## Design choices
-
-- **The MCP server is the only way the agent reaches the data.** Other hosts can use the same tools, and the agent is tested through the real protocol.
-- **`get_section` reads the text without loading the embedding model**, so the server starts and the tests run without Ollama.
-- **Four code checks, not a judge.** Each one is simple to explain: the section exists and is the expected one, the answer's key words appear in that section, no forbidden text appears, and the output is valid.
-- **The verifier never sees the expected answer**, so a question is only accepted when the source supports it.
-- **A baseline with the same cases.** The brief asks us to show that the agent beats a simpler design, or to explain why it is still the better choice.
-- **MLflow logs to a local SQLite file** because the file-based store is deprecated in MLflow 3.
-=======
-# Agent 
-
-
-
-## Getting started
-
-To make it easy for you to get started with GitLab, here's a list of recommended next steps.
-
-Already a pro? Just edit this README.md and make it your own. Want to make it easy? [Use the template at the bottom](#editing-this-readme)!
-
-## Add your files
-
-* [Create](https://docs.gitlab.com/user/project/repository/web_editor/#create-a-file) or [upload](https://docs.gitlab.com/user/project/repository/web_editor/#upload-a-file) files
-* [Add files using the command line](https://docs.gitlab.com/topics/git/add_files/#add-files-to-a-git-repository) or push an existing Git repository with the following command:
-
-```
-cd existing_repo
-git remote add origin https://gitlab.com/data-ai-61/agent.git
-git branch -M main
-git push -uf origin main
+```text
+Step 1 | 100 chat tokens so far
+  -> get_section({"section_id": "retake-exams#retake-fee"})
+  Result (0.06s): Retake exams are free of charge. A second registration for the same course in a later academic year costs the normal...
+Step 2 | 150 chat tokens total | answer
+  Accepted: the answer quotes the retrieved section retake-exams#retake-fee.
 ```
 
-## Integrate with your tools
+1. [agent.py](companion/agent.py) sends the topic and tool descriptions to the model. The first call uses 100 tokens and requests a section.
+2. [mcp_server.py](companion/mcp_server.py) routes the call to [tools.py](companion/tools.py). The writer saves the returned section ID and sends the text back to the model.
+3. The second call uses 50 more tokens. The writer checks the citation and [evidence.py](companion/evidence.py) checks the quotation before the CLI prints the question.
 
-* [Set up project integrations](https://gitlab.com/data-ai-61/agent/-/settings/integrations)
+One step means one model call. Several tools can share that step and its cumulative token count. For `invalid_output`, the CLI prints `RAW MODEL REPLY` to help diagnose JSON or schema errors. Evaluation prints each check and its trace ID.
 
-## Collaborate with your team
+## Verify
 
-* [Invite team members and collaborators](https://docs.gitlab.com/user/project/members/)
-* [Create a new merge request](https://docs.gitlab.com/user/project/merge_requests/creating_merge_requests/)
-* [Automatically close issues from merge requests](https://docs.gitlab.com/user/project/issues/managing_issues/#closing-issues-automatically)
-* [Enable merge request approvals](https://docs.gitlab.com/user/project/merge_requests/approvals/)
-* [Set auto-merge](https://docs.gitlab.com/user/project/merge_requests/auto_merge/)
+```bash
+uv run --locked pytest -q
+uv run --locked python -m tests.smoke
+```
 
-## Test and Deploy
+The smoke check uses scripted replies with real MCP and MLflow. It checks a successful question, a blocked injection and a model failure. It reads all three traces back from SQLite. The files in `smoke-results/` are synthetic test evidence.
 
-Use the built-in continuous integration in GitLab.
+## Evaluate
 
-* [Get started with GitLab CI/CD](https://docs.gitlab.com/ci/quick_start/)
-* [Analyze your code for known vulnerabilities with Static Application Security Testing (SAST)](https://docs.gitlab.com/user/application_security/sast/)
-* [Deploy to Kubernetes, Amazon EC2, or Amazon ECS using Auto Deploy](https://docs.gitlab.com/topics/autodevops/requirements/)
-* [Use pull-based deployments for improved Kubernetes management](https://docs.gitlab.com/user/clusters/agent/)
-* [Set up protected environments](https://docs.gitlab.com/ci/environments/protected_environments/)
+```bash
+uv run --locked python -m companion.evaluate --mode both --k 3
+uv run --locked mlflow ui --backend-store-uri sqlite:///mlflow.db
+```
 
-***
+The full comparison runs 22 cases three times per approach. Use `--limit 1 --k 1` for a quick check. Each configuration has a directory under `runs/` with the configuration, attempt rows and summary. Repeating the same command resumes completed attempts. Use `--fresh` to start a separate run. The original rows are retained.
 
-# Editing this README
+Each row records the case, attempt, outcome, checks, latency, token usage, tool trajectory and MLflow trace ID. Both writers stop with `usage_unavailable` when the provider omits the chat token total. Unknown counts are null. Each mean uses only known counts and reports how many attempts contributed. A blank search costs zero embedding tokens because it stops before the provider call.
 
-When you're ready to make this README your own, just edit this file and use the handy template below (or feel free to structure it however you want - this is just a starting point!). Thanks to [makeareadme.com](https://www.makeareadme.com/) for this template.
+Two code graders must pass. [Evidence](companion/evaluate.py) checks the schema, expected section, complete quoted sentences, case-specific topic and forbidden text. The final full stop is optional. [Answerability](companion/evidence.py) checks whether the answer supplies the type of fact requested. For example, a fee cannot answer a question about timing. Open questions still need human review.
 
-## Suggestions for a good README
+Both writers apply the answerability check before display. They reject unfamiliar numbers and codes, with a limited exception for hypothetical marks from 0/20 to 20/20 when the source uses that scale. A correct paraphrase can fail the quotation rule.
 
-Every project is different, so consider which of these sections apply to yours. The sections used in the template are suggestions for most open source projects. Also keep in mind that while a README can be too long and detailed, too long is better than too short. If you think your README is too long, consider utilizing another form of documentation rather than cutting out information.
+`pass@1` averages all attempts. `pass@k` counts cases with at least one success. `pass^k` counts cases with every attempt successful. A rejected draft is a failed attempt even if some checks pass. Use the trace ID to inspect the model call, tool results and grading.
 
-## Name
-Choose a self-explaining name for your project.
+Add `--regrade` to the original evaluation command to rescore the current experiment in memory. Use `--rows` for a different configuration or an older file, for example `uv run --locked python -m companion.evaluate --regrade --rows eval_rows_run2.jsonl --k 3`. Missing files and empty selections raise errors. Rescoring cannot establish how the revised writer behaves.
 
-## Description
-Let people know what your project can do specifically. Provide context and add a link to any reference visitors might be unfamiliar with. A list of Features or a Background subsection can also be added here. If there are alternatives to your project, this is a good place to list differentiating factors.
+The evaluator saves `eval_results.json` before flushing traces and logging summaries to MLflow. If either step fails, the console reports the error and the local summary is still available.
 
-## Badges
-On some READMEs, you may see small images that convey metadata, such as whether or not all the tests are passing for the project. You can use Shields to add some to your README. Many services also have instructions for adding a badge.
+## CI and delivery
 
-## Visuals
-Depending on what you are making, it can be a good idea to include screenshots or even a video (you'll frequently see GIFs rather than actual videos). Tools like ttygif can help, but check out Asciinema for a more sophisticated method.
+GitHub Actions runs tests and the scripted smoke check, caches uv dependencies using `uv.lock`, and builds the container with a Buildx layer cache. A push of a `v*` tag delivers the tested image as a downloadable artifact. The container runs the evaluation against an external model server.
 
-## Installation
-Within a particular ecosystem, there may be a common way of installing things, such as using Yarn, NuGet, or Homebrew. However, consider the possibility that whoever is reading your README is a novice and would like more guidance. Listing specific steps helps remove ambiguity and gets people to using your project as quickly as possible. If it only runs in a specific context like a particular programming language version or operating system or has dependencies that have to be installed manually, also add a Requirements subsection.
+## Sources
 
-## Usage
-Use examples liberally, and show the expected output if you can. It's helpful to have inline the smallest example of usage that you can demonstrate, while providing links to more sophisticated examples if they are too long to reasonably include in the README.
+The [report](Agent_Tools_Report.docx) covers the comparison. The [threat model](docs/THREAT_MODEL.md) explains the trust boundaries. The [failure analysis](docs/FAILURE_ANALYSIS.md) links individual attempts to the fixes. The [procedure](docs/PROCEDURE.md) covers the live demo.
 
-## Support
-Tell people where they can go to for help. It can be any combination of an issue tracker, a chat room, an email address, etc.
+The [original results](docs/runs/eval_results.json) and [corrected scores](docs/runs/regraded.json) use the same 132 [saved attempts](docs/runs/eval_rows.jsonl). To reproduce the corrected scores, run `uv run --locked python -m companion.evaluate --regrade --rows docs/runs/eval_rows.jsonl --k 3`.
 
-## Roadmap
-If you have ideas for releases in the future, it is a good idea to list them in the README.
-
-## Contributing
-State if you are open to contributions and what your requirements are for accepting them.
-
-For people who want to make changes to your project, it's helpful to have some documentation on how to get started. Perhaps there is a script that they should run or some environment variables that they need to set. Make these steps explicit. These instructions could also be useful to your future self.
-
-You can also document commands to lint the code or run tests. These steps help to ensure high code quality and reduce the likelihood that the changes inadvertently break something. Having instructions for running tests is especially helpful if it requires external setup, such as starting a Selenium server for testing in a browser.
-
-## Authors and acknowledgment
-Show your appreciation to those who have contributed to the project.
-
-## License
-For open source projects, say how it is licensed.
-
-## Project status
-If you have run out of energy or time for your project, put a note at the top of the README saying that development has slowed down or stopped completely. Someone may choose to fork your project or volunteer to step in as a maintainer or owner, allowing your project to keep going. You can also make an explicit request for maintainers.
->>>>>>> f655971d3be8e996ccb416c1dd3cd9676f9d65d5
+The project adapts the workshop model configuration and campus data, the Workshop 2 MCP client and server, the Workshop 2–3 hybrid retriever and the Workshop 3 evaluation approach. The regulations are exercise data, not institutional advice.
