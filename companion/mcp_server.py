@@ -14,10 +14,11 @@ from mcp.types import CallToolResult, TextContent
 
 from companion import tools
 from companion.campus import ToolError
+from companion.contracts import SectionHit
 
 mcp = MCPServer(
     "scheldt-companion",
-    instructions="Study regulations and course catalogue of the fictional Scheldt Polytechnic. Read-only.",
+    instructions="Read-only search of DAI6 slides and fictional Scheldt Polytechnic workshop data.",
 )
 
 
@@ -44,15 +45,34 @@ def search_regulations(query: str, k: int = 4) -> CallToolResult:
         # The tool rejects blank queries before calling the embedding provider.
         return CallToolResult(content=[TextContent(type="text", text=str(exc))],
                               is_error=True, meta={"embedding_tokens": 0})
+    return search_result(hits, tools.retriever().embedding_tokens)
+
+
+def search_result(hits: list[SectionHit], tokens: int | None) -> CallToolResult:
+    """Return the same search contract for slides and regulations."""
+    # The model receives the passages. The evaluator reads usage from metadata.
     payload = {"result": [hit.model_dump() for hit in hits]}
     return CallToolResult(
         content=[TextContent(type="text", text=json.dumps(payload, ensure_ascii=False))],
         structured_content=payload,
-        meta={"embedding_tokens": tools.retriever().embedding_tokens},
+        meta={"embedding_tokens": tokens},
     )
 
 
-# Keep the three plain lookups on the same error-handling path.
+@mcp.tool()
+def search_material(query: str, k: int = 4) -> CallToolResult:
+    """Find DAI6 lecture slides by topic. Each result includes a slide ID and its text."""
+    try:
+        hits = tools.search_material(query, k)
+    except ToolError as exc:
+        # Input and missing-corpus errors occur before the first embedding call.
+        return CallToolResult(content=[TextContent(type="text", text=str(exc))],
+                              is_error=True, meta={"embedding_tokens": 0})
+    return search_result(hits, tools.lecture_retriever().embedding_tokens)
+
+
+# Keep plain lookups on the same error-handling path.
+get_slide = expose(tools.get_slide)
 get_section = expose(tools.get_section)
 search_courses = expose(tools.search_courses)
 get_course = expose(tools.get_course)

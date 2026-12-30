@@ -1,18 +1,20 @@
-"""The baseline: one prompt with every regulation section in context, no tools, no loop.
+"""The baseline: one prompt with a selected lecture or the workshop regulations.
 
 This is the simplest design that could work. The agent must beat it on the evaluation
 (or the report must say why it is still the better choice).
 """
 
+import argparse
 import time
 from dataclasses import dataclass
 
 from companion.agent import as_question, strip_thinking
+from companion.campus import ToolError
 from companion.contracts import Question, Request
 from companion.evidence import output_error
-from companion.generator import parse_json
+from companion.generator import COURSE_PROMPT, parse_json
 from companion.llm import MODEL, chat_options, get_client
-from companion.tools import sections
+from companion.tools import lecture_sections, sections
 
 # Give both approaches the same output rules to make the comparison meaningful.
 SYSTEM = """You write one exam practice question for the study assistant of Scheldt Polytechnic.
@@ -41,20 +43,26 @@ class BaselineResult:
     output_tokens: int | None = None
 
 
-def corpus() -> str:
-    """Pair each passage with its ID so the baseline can cite its evidence."""
-    return "\n\n".join(f"[{s.id}]\n{s.text}" for s in sections().values())
-
-
-def run_baseline(request: str, *, llm=None, model: str = MODEL) -> BaselineResult:
+def run_baseline(request: str, *, llm=None, model: str = MODEL, deck: str | None = None,
+                 slides: list[int] | None = None) -> BaselineResult:
     # Use the same input contract as the agent for a fair comparison.
     request = Request(text=request).text
     llm = llm or get_client()
     # Time the prompt construction and model call together for the standalone baseline.
     started = time.perf_counter()
+    # A caller can select a few slides for a small context window. Keep the
+    # same source mapping for the prompt and the citation check.
+    sources = lecture_sections(deck) if deck else sections()
+    if slides:
+        ids = [f"{deck}#slide-{number}" for number in slides]
+        if any(section_id not in sources for section_id in ids):
+            raise ToolError("Select slide numbers with searchable text in the chosen deck.")
+        sources = {section_id: sources[section_id] for section_id in ids}
+    corpus = "\n\n".join(f"[{s.id}]\n{s.text}" for s in sources.values())
+    system = COURSE_PROMPT + "\n\nSLIDES:\n" if deck else SYSTEM
     response = llm.chat.completions.create(
         model=model, temperature=0, **chat_options(model),
-        messages=[{"role": "system", "content": SYSTEM + corpus()},
+        messages=[{"role": "system", "content": system + corpus},
                   {"role": "user", "content": f"Request: {request}"}])
     seconds = round(time.perf_counter() - started, 3)
     # Apply the same usage rule as the agent so an unmetered reply cannot improve its score.
@@ -73,8 +81,25 @@ def run_baseline(request: str, *, llm=None, model: str = MODEL) -> BaselineResul
     if question is None:
         return BaselineResult(None, tokens, seconds, "invalid_output", **usage)
     # Apply the same display checks to the baseline so both approaches face the same rules.
-    section = sections().get(question.section_id)
-    reason = output_error(question, section) if section else "invalid_citation"
+    section = sources.get(question.section_id)
+    reason = output_error(question, section, course=bool(deck)) if section else "invalid_citation"
     if reason:
         return BaselineResult(None, tokens, seconds, reason, rejected=question, **usage)
     return BaselineResult(question, tokens, seconds, **usage)
+
+
+if __name__ == "__main__":
+    # Make the single-prompt comparison runnable without starting the MCP server.
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--deck", required=True, help="Lecture ID from data/lectures/sources.json")
+    parser.add_argument("--slide", type=int, action="append", help="Include this slide. Repeat for more.")
+    parser.add_argument("topic", help="Topic for the practice question")
+    args = parser.parse_args()
+    try:
+        result = run_baseline(args.topic, deck=args.deck, slides=args.slide)
+    except ToolError as error:
+        parser.error(str(error))
+    print(f"{result.stopped_because} | {result.tokens} chat tokens | {result.seconds:.1f} s")
+    if result.question is None:
+        raise SystemExit(1)
+    print(result.question.model_dump_json(indent=2))

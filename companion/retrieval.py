@@ -1,4 +1,4 @@
-"""Hybrid retrieval over the study regulations (from workshop 2 and 3).
+"""Hybrid retrieval over the workshop regulations and DAI6 lecture slides.
 
 Each '## section' of a regulation is one chunk. Dense (embeddings), sparse (BM25) and hybrid
 (reciprocal rank fusion) rankings are available; hybrid is the default for the agent.
@@ -16,6 +16,7 @@ from rank_bm25 import BM25Okapi
 from companion.llm import EMBED_MODEL, get_client
 
 DOCS = Path(__file__).parent.parent / "data" / "docs"
+LECTURES = DOCS.parent / "lectures"
 
 
 @dataclass
@@ -70,8 +71,13 @@ class Retriever:
         store = json.loads(self.cache_path.read_text()) if use_cache and self.cache_path.exists() else {}
         key = lambda t: hashlib.sha1(f"{EMBED_MODEL}|{t}".encode()).hexdigest()
         missing = [t for t in texts if key(t) not in store]
-        if missing:
-            response = self.client.embeddings.create(model=EMBED_MODEL, input=missing)
+        # A full course can contain hundreds of slides. Bound each request so
+        # the local embedding server can finish before the client timeout.
+        for start in range(0, len(missing), 32):
+            batch = missing[start:start + 32]
+            response = self.client.embeddings.create(model=EMBED_MODEL, input=batch)
+            if len(response.data) != len(batch):
+                raise ValueError("The embedding provider returned an incomplete batch.")
             usage = getattr(response, "usage", None)
             count = getattr(usage, "total_tokens", None)
             if count is None or self.embedding_tokens is None:
@@ -79,10 +85,11 @@ class Retriever:
                 self.embedding_tokens = None
             else:
                 self.embedding_tokens += count
-            for t, d in zip(missing, response.data):
+            for t, d in zip(batch, response.data):
                 store[key(t)] = d.embedding
-            if use_cache:
-                self.cache_path.write_text(json.dumps(store))
+        # Write only a complete index so an interrupted build cannot leave a partial cache.
+        if missing and use_cache:
+            self.cache_path.write_text(json.dumps(store))
         return np.array([store[key(t)] for t in texts], dtype=float)
 
     @staticmethod

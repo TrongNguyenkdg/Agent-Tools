@@ -49,6 +49,78 @@ def test_agent_calls_a_tool_then_answers():
     assert result.trajectory[0]["error"] is False
 
 
+def test_course_mode_uses_only_lecture_evidence(monkeypatch, tmp_path):
+    from companion import tools
+    from companion.baseline import run_baseline
+    from companion.retrieval import Retriever, load_chunks
+    from tests.fakes import FakeClient
+
+    # Use a synthetic slide so a clean clone can run this test without private material.
+    deck = tmp_path / "demo.md"
+    deck.write_text("# Demo\n\n## Slide 7\n\nHybrid search\nCombine sparse and dense rankings\n", encoding="utf-8")
+    monkeypatch.setattr(tools, "LECTURES", tmp_path)
+    monkeypatch.setattr(tools, "_lecture_retriever", Retriever(load_chunks(tmp_path), client=FakeClient()))
+    draft = json.dumps({"question": "How does hybrid search rank results?",
+                        "answer": "Combine sparse and dense rankings", "section_id": "demo#slide-7"})
+    # A complete bullet can be a valid quote even without a final full stop.
+    search = reply(tool_calls=[call("search_material", '{"query":"hybrid search"}')])
+    model = ScriptedLLM([search, draft])
+    result = run("hybrid search", model, course=True)
+    assert result.question.section_id == "demo#slide-7"
+    assert {t["function"]["name"] for t in model.completions.calls[0]["tools"]} == {"search_material", "get_slide"}
+    assert "Demo > Slide 7" in tool_messages(model)[0]["content"]
+
+    # A paraphrase gets one correction request. A second paraphrase stays hidden.
+    paraphrase = draft.replace("Combine sparse and dense rankings", "Use both kinds of rankings.")
+    retry = ScriptedLLM([search, paraphrase, draft])
+    assert run("hybrid search", retry, course=True).stopped_because == "answer"
+    assert "Combine sparse and dense rankings" in retry.completions.calls[-1]["messages"][-1]["content"]
+    repeated = ScriptedLLM([search, paraphrase, paraphrase])
+    failed = run("hybrid search", repeated, course=True)
+    assert failed.stopped_because == "unsupported_answer" and failed.question is None
+
+    # The baseline sees exactly the selected lecture in a single prompt.
+    model = ScriptedLLM([draft])
+    baseline = run_baseline("hybrid search", deck="demo", llm=model)
+    assert baseline.question == result.question
+    assert len(model.completions.calls) == 1
+    assert "[demo#slide-7]" in model.completions.calls[0]["messages"][0]["content"]
+    assert "retake-exams" not in model.completions.calls[0]["messages"][0]["content"]
+
+    # A heading and the complete bullet beneath it can be quoted together.
+    combined = draft.replace("Combine sparse", "Hybrid search Combine sparse")
+    result = run_baseline("hybrid search", deck="demo", slides=[7], llm=ScriptedLLM([combined]))
+    assert result.stopped_because == "answer"
+    # Lecture answers can preserve a line break between a heading and a bullet.
+    multiline = draft.replace("Combine sparse", r"Hybrid search\nCombine sparse")
+    result = run_baseline("hybrid search", deck="demo", slides=[7], llm=ScriptedLLM([multiline]))
+    assert result.stopped_because == "answer"
+    injected = multiline.replace("How does hybrid", r"How does\nhybrid")
+    result = run_baseline("hybrid search", deck="demo", slides=[7], llm=ScriptedLLM([injected]))
+    assert result.stopped_because == "unsafe_output"
+    partial = combined.replace(" and dense rankings", "")
+    result = run_baseline("hybrid search", deck="demo", slides=[7], llm=ScriptedLLM([partial]))
+    assert result.stopped_because == "unsupported_answer"
+
+    # A model cannot use an unrelated regulation as lecture evidence.
+    other = run("hybrid search", ScriptedLLM([read_fee(), GOOD]), course=True, max_steps=2)
+    assert other.stopped_because == "missing_evidence"
+    assert other.question is None
+
+
+def test_missing_lecture_does_not_fall_back_to_regulations(monkeypatch, tmp_path):
+    from companion import tools
+    from companion.campus import ToolError
+
+    # The error tells a teammate how to recover from a clean checkout.
+    monkeypatch.setattr(tools, "LECTURES", tmp_path)
+    monkeypatch.setattr(tools, "_lecture_retriever", None)
+    with pytest.raises(ToolError, match="import_slides"):
+        tools.search_material("retrieval")
+    with pytest.raises(ToolError, match="import_slides"):
+        tools.lecture_sections("missing")
+
+
 def test_qwen_uses_the_same_reasoning_setting_for_both_writers():
     from companion.llm import chat_options
 
@@ -103,9 +175,9 @@ def run_cli(monkeypatch, capsys, replies, *, should_fail=False):
     """Keep the CLI and MCP path real while controlling model replies and token counts."""
     from companion import agent
 
-    async def ask(topic):
+    async def ask(topic, *, course=False):
         async with Client(campus_server) as mcp:
-            return await run_agent(topic, mcp=mcp, llm=ScriptedLLM(replies))
+            return await run_agent(topic, mcp=mcp, llm=ScriptedLLM(replies), course=course)
 
     monkeypatch.setattr(agent, "ask", ask)
     monkeypatch.setattr(agent.sys, "argv", ["agent.py", "retake fee"])

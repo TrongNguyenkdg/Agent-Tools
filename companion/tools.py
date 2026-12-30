@@ -9,7 +9,7 @@ from pathlib import Path
 from companion import campus
 from companion.campus import ToolError
 from companion.contracts import CourseDetail, CourseSummary, SectionHit
-from companion.retrieval import Retriever, load_chunks
+from companion.retrieval import LECTURES, Retriever, load_chunks
 
 CACHE = Path(__file__).parent.parent / ".embeddings.json"
 MAX_RESULTS = 10
@@ -18,6 +18,7 @@ YEARS = {1, 2, 3}
 # Keep text lookups independent of embeddings so get_section also works offline.
 _sections: dict[str, SectionHit] | None = None
 _retriever: Retriever | None = None
+_lecture_retriever: Retriever | None = None
 
 
 def sections() -> dict[str, SectionHit]:
@@ -47,6 +48,48 @@ def search_regulations(query: str, k: int = 4) -> list[SectionHit]:
     if _retriever is not None:
         _retriever.embedding_tokens = 0
     return [SectionHit(**hit) for hit in retriever().search(query.strip(), k=k)]
+
+
+def lecture_sections(deck: str | None = None) -> dict[str, SectionHit]:
+    """Return slides by citation ID. A single lecture fits the baseline's prompt."""
+    # Filter by the generated deck ID so an unknown name cannot select other files.
+    chunks = [c for c in load_chunks(LECTURES) if deck is None or c.id.split("#")[0] == deck]
+    if not chunks:
+        raise ToolError("No matching lecture. Import the slides with scripts/import_slides.py "
+                        "and check the deck name in data/lectures/sources.json.")
+    return {c.id: SectionHit(id=c.id, source=f"{c.doc} > {c.heading}", text=c.text) for c in chunks}
+
+
+def lecture_retriever() -> Retriever:
+    """Load the shared vectors on the first search and embed only missing slides."""
+    # Keep lecture vectors separate from the workshop index. Reuse them across runs.
+    global _lecture_retriever
+    if _lecture_retriever is None:
+        chunks = load_chunks(LECTURES)
+        if not chunks:
+            raise ToolError("Import the slides with scripts/import_slides.py before searching.")
+        _lecture_retriever = Retriever(chunks, cache_path=LECTURES.parent.parent / ".lecture-embeddings.json")
+    return _lecture_retriever
+
+
+def search_material(query: str, k: int = 4) -> list[SectionHit]:
+    """Search the DAI6 lectures by topic. Return slide IDs, lecture titles and slide text."""
+    if not query.strip():
+        raise ToolError("The query is empty. Give a topic such as 'hybrid search'.")
+    # A warm index charges only the query. A cold index also counts its build.
+    if _lecture_retriever is not None:
+        _lecture_retriever.embedding_tokens = 0
+    k = min(max(k, 1), MAX_RESULTS)
+    return [SectionHit(**hit) for hit in lecture_retriever().search(query.strip(), k=k)]
+
+
+def get_slide(section_id: str) -> SectionHit:
+    """Read one DAI6 slide by its ID, such as agents-week-2#slide-25."""
+    # Use the same ID as search_material so a citation can be checked offline.
+    slide = lecture_sections().get(section_id.strip())
+    if slide is None:
+        raise ToolError("Unknown slide ID. Use search_material to find the slide.")
+    return slide
 
 
 def get_section(section_id: str) -> SectionHit:

@@ -4,6 +4,7 @@ Limits: at most max_steps model calls and at most token_budget tokens. Every ste
 in a trajectory, so a failure can be traced back to the call that caused it.
 """
 
+import argparse
 import asyncio
 import json
 import re
@@ -18,7 +19,7 @@ from pydantic import TypeAdapter, ValidationError
 
 from companion.contracts import Question, Request, SectionHit
 from companion.evidence import output_error
-from companion.generator import parse_json
+from companion.generator import COURSE_PROMPT, parse_json
 from companion.llm import API_KEY, BASE_URL, EMBED_MODEL, MODEL, chat_options, get_client
 
 # Run the local server from the project root so Python can import the companion package.
@@ -117,14 +118,14 @@ async def execute_tool(mcp, call, result: AgentResult, read_sections: dict[str, 
                 span.set_inputs(args)
             # A failed connection may have reached the embedding provider. Only a
             # confirmed server count can tell us whether the search spent tokens.
-            if name == "search_regulations":
+            if name in ("search_regulations", "search_material"):
                 previous_tokens = result.embedding_tokens
                 result.embedding_tokens = None
             tool_result = await mcp.call_tool(name, args)
             output, error = result_text(tool_result)
 
             # The server reports embedding usage separately from the text shown to the model.
-            if name == "search_regulations":
+            if name in ("search_regulations", "search_material"):
                 count = (getattr(tool_result, "meta", None) or {}).get("embedding_tokens")
                 if count is not None and previous_tokens is not None:
                     result.embedding_tokens = previous_tokens + count
@@ -132,9 +133,9 @@ async def execute_tool(mcp, call, result: AgentResult, read_sections: dict[str, 
             # Keep the full JSON for the model and show students the relevant evidence.
             preview = output
             # Use structured data when available. Some MCP clients return JSON as text.
-            if not error and name in ("search_regulations", "get_section"):
+            if not error and name in ("search_regulations", "get_section", "search_material", "get_slide"):
                 data = tool_result.structured_content or json.loads(output)
-                if name == "search_regulations":
+                if name in ("search_regulations", "search_material"):
                     hits = SECTION_LIST.validate_python(data["result"])
                     for hit in hits:
                         read_sections[hit.id] = hit
@@ -165,19 +166,27 @@ async def execute_tool(mcp, call, result: AgentResult, read_sections: dict[str, 
 
 
 async def run_agent(request: str, *, mcp, llm=None, model: str = MODEL, max_steps: int = 6,
-                    token_budget: int = 20_000, trace=None) -> AgentResult:
+                    token_budget: int = 20_000, trace=None, course: bool = False) -> AgentResult:
     """Run the writer agent for one request. `mcp` is a connected MCP client."""
     # Check every entry point before sending an untrusted topic to the model.
     request = Request(text=request).text
     llm = llm or get_client()
     # Discover tools on each connection so the client never needs a duplicate tool list.
     listed = await mcp.list_tools()
-    tools = [to_openai_tool(t) for t in listed.tools]
+    # Keep the workshop and lecture sources separate, even when both are installed.
+    search, lookup = ("search_material", "get_slide") if course else ("search_regulations", "get_section")
+    available = {search, lookup} if course else {search, lookup, "get_course", "search_courses"}
+    tools = [to_openai_tool(t) for t in listed.tools if t.name in available]
     # Separate the student's topic from the rules that govern the response.
-    messages = [{"role": "system", "content": SYSTEM}, {"role": "user", "content": f"Request: {request}"}]
+    system = SYSTEM
+    if course:
+        system = f"Call {search} to find a relevant slide. Use {lookup} for a known ID.\n{COURSE_PROMPT}"
+    messages = [{"role": "system", "content": system}, {"role": "user", "content": f"Request: {request}"}]
     # Each step is one model call. Several tools can run within that same step.
     result = AgentResult(question=None, steps=0, tokens=0, stopped_because="max_steps")
     read_sections: dict[str, SectionHit] = {}
+    # Give the lecture writer one chance to correct a paraphrase within the same budget.
+    quote_retry = False
 
     for step in range(1, max_steps + 1):
         result.steps = step
@@ -231,14 +240,14 @@ async def run_agent(request: str, *, mcp, llm=None, model: str = MODEL, max_step
 
         # A reply without tool calls is the model's proposed final answer.
         if not msg.tool_calls:
-            # A failed lookup or a course record cannot support a regulation citation.
+            # A failed lookup or a catalogue record cannot support a citation.
             if not read_sections:
                 if step == max_steps:
                     result.stopped_because = "missing_evidence"
                     return result
                 messages.append({"role": "assistant", "content": msg.content or ""})
-                messages.append({"role": "user", "content": "Read a complete regulation with search_regulations "
-                                 "or get_section before replying with JSON."})
+                messages.append({"role": "user", "content": f"Read a complete source with {search} "
+                                 f"or {lookup} before replying with JSON."})
                 result.trajectory.append({
                     "step": step, "tool": None, "arguments": None,
                     "preview": "no section read, asked to retrieve evidence", "error": True,
@@ -260,7 +269,20 @@ async def run_agent(request: str, *, mcp, llm=None, model: str = MODEL, max_step
 
             # Only evidence returned during this request can support the cited section.
             section = read_sections.get(question.section_id)
-            reason = output_error(question, section) if section else "invalid_citation"
+            reason = output_error(question, section, course=course) if section else "invalid_citation"
+            if course and reason == "unsupported_answer" and not quote_retry and step < max_steps:
+                quote_retry = True
+                # Show the exact passage again so the model can copy a complete sentence.
+                messages.append({"role": "assistant", "content": msg.content})
+                messages.append({"role": "user", "content": f"Copy one complete sentence or bullet verbatim "
+                                 f"from the slide below. Write a question that this quote answers. "
+                                 f"Return only JSON with the same section_id.\n{spotlight('get_slide', section.text)}"})
+                result.trajectory.append({
+                    "step": step, "tool": None, "arguments": None,
+                    "preview": "unsupported quote, asked to copy the cited slide", "error": True,
+                    "tokens_so_far": result.tokens, "seconds": 0.0,
+                })
+                continue
             if reason:
                 result.stopped_because = reason
                 result.rejected = question
@@ -285,7 +307,11 @@ async def run_agent(request: str, *, mcp, llm=None, model: str = MODEL, max_step
 
         # Send one observation per call ID, even when the model asks for several tools.
         for call in msg.tool_calls:
-            output = await execute_tool(mcp, call, result, read_sections, trace)
+            # A provider may invent a tool name even when it was excluded from the prompt.
+            if call.function.name in available:
+                output = await execute_tool(mcp, call, result, read_sections, trace)
+            else:
+                output = json.dumps({"error": "Choose a tool from the available list."})
             messages.append({
                 "role": "tool",
                 "tool_call_id": call.id,
@@ -306,10 +332,14 @@ async def ask(request: str, **kwargs) -> AgentResult:
 
 def main() -> None:
     """Show the workshop-style tool history, then the final result and any parsing error."""
-    # Keep the default topic for a quick demo without command-line arguments.
-    text = " ".join(sys.argv[1:]) or "retake fee"
+    # Keep the workshop command available for the archived comparison.
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--course", action="store_true", help="Use the DAI6 lectures in data/lectures")
+    parser.add_argument("topic", nargs="*", help="Topic for the practice question")
+    args = parser.parse_args()
+    text = " ".join(args.topic) or ("hybrid search" if args.course else "retake fee")
     try:
-        result = asyncio.run(ask(text))
+        result = asyncio.run(ask(text, course=args.course))
     except ValidationError:
         sys.exit("Enter a topic of 3 to 200 characters.")
     # Print the step once even when the model asks for several tools in one response.
@@ -337,11 +367,11 @@ def main() -> None:
     else:
         explanations = {
             "invalid_citation": "The cited section was not returned by a successful lookup.",
-            "unsupported_answer": "The answer does not match complete sentences in the cited section.",
+            "unsupported_answer": "The answer does not match a complete passage in the cited source.",
             "unrelated_question": "The question has no matching topic in the cited section.",
             "unanswerable": "The answer does not supply the kind of fact the question asks for.",
             "unsafe_output": "The draft contains a link, markup, an unsupported amount or an unfamiliar code.",
-            "missing_evidence": "No regulation section was retrieved.",
+            "missing_evidence": "No source section was retrieved.",
             "budget": "The chat token budget was exceeded.",
             "max_steps": "The model call limit was reached.",
             "usage_unavailable": "The provider did not report token usage.",

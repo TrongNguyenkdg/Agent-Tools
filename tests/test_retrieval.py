@@ -55,3 +55,24 @@ def test_embedding_cost_includes_index_and_query_but_not_cached_vectors(tmp_path
     warm = Retriever(chunks, client=client, cache_path=cache)
     warm.search("retake fee")
     assert warm.embedding_tokens == 5
+
+
+def test_large_lecture_index_uses_bounded_requests():
+    from types import SimpleNamespace
+    from companion.retrieval import Chunk
+
+    # A synthetic lecture crosses the batch boundary. Count every request once.
+    batches = []
+
+    class MeteredEmbeddings:
+        def create(self, model, input):
+            batches.append(len(input))
+            response = FakeClient.embeddings.create(model, input)
+            response.usage = SimpleNamespace(total_tokens=len(input))
+            return response
+
+    slides = [Chunk(f"demo#slide-{n}", "Demo", f"Slide {n}", "Hybrid search") for n in range(1, 35)]
+    index = Retriever(slides, client=SimpleNamespace(embeddings=MeteredEmbeddings()))
+    assert batches == [32, 2]
+    assert index.embedding_tokens == len(slides)
+    assert len(index.vectors) == len(slides)

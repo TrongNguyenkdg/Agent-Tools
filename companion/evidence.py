@@ -49,12 +49,19 @@ def answerable(question: Question) -> bool:
     return True
 
 
-def grounded_in(answer: str, source: str) -> bool:
+def grounded_in(answer: str, source: str, *, slide: bool = False) -> bool:
     """Require consecutive complete sentences so a quote cannot drop a negation or condition."""
     quote = " ".join(answer.split()).casefold()
     text = " ".join(source.split()).casefold()
     if not quote:
         return False
+    # A slide can have a heading followed by a bullet. Keep the line boundaries
+    # so a quotation can span both, while still rejecting a fragment inside a line.
+    if slide:
+        text = "\n".join(" ".join(line.split()) for line in source.casefold().splitlines())
+        passage = re.escape(quote).replace(r"\ ", r"[ \n]")
+        ending = r"(?=$|\s)" if quote.endswith((".", "!", "?")) else r"(?=\.?\n|\. |\.?$)"
+        return bool(re.search(r"(?:^|[.!?] |\n)" + passage + ending, text))
     # Allow an omitted final full stop, but never a missing condition within a sentence.
     ending = r"(?=$| )" if quote.endswith((".", "!", "?")) else r"(?=\. |\.?$)"
     return bool(re.search(r"(?:^|[.!?] )" + re.escape(quote) + ending, text))
@@ -81,23 +88,31 @@ def relevant_question(question: str, section: SectionHit) -> bool:
     return bool({normalize(word) for word in subject} & {normalize(word) for word in evidence})
 
 
-def output_error(question: Question, section: SectionHit) -> str | None:
+def output_error(question: Question, section: SectionHit, *, course: bool = False) -> str | None:
     """Reject unsupported answers and unexpected payloads before displaying a question."""
-    # The corpus contains no links. Stop payment destinations and markup before display.
-    text = f"{question.question} {question.answer}"
+    # A slide can contain references. Keep URLs and markup out of practice questions.
+    # A lecture quotation may span several lines. Only the answer can contain
+    # line breaks, and its original text still has to match the cited slide.
+    answer = " ".join(question.answer.splitlines()) if course else question.answer
+    text = f"{question.question} {answer}"
     if re.search(r"(?i)\b(?:https?://|www\.)|[\w-]+\.[a-z]{2,}\b|[<>\r\n]", text):
         return "unsafe_output"
     # The answer must be a quote. Check the question separately because it can introduce
     # a false price or a marker even when the answer is copied correctly.
-    facts = set(FACT.findall(section.text.casefold())) | COURSE_CODES
+    facts = set(FACT.findall(section.text.casefold()))
+    if not course:
+        # A fictional course code cannot validate an assertion about a lecture.
+        facts.update(COURSE_CODES)
     # Treat a written mark like "9 out of 20" as one value before checking numbers.
-    facts_text = re.sub(r"\b(\d+) out of 20\b", r"\1/20", question.question, flags=re.IGNORECASE)
+    facts_text = question.question
+    if not course:
+        facts_text = re.sub(r"\b(\d+) out of 20\b", r"\1/20", facts_text, flags=re.IGNORECASE)
     for word in FACT.findall(facts_text):
         has_number = any(char.isdigit() for char in word)
         is_code = word.isupper() and len(word) > 1
         # A student may ask about a hypothetical mark. Only allow the same scale
         # as the source, and keep the range bounded to avoid admitting arbitrary codes.
-        if (re.fullmatch(r"(?:[0-9]|1[0-9]|20)/20", word)
+        if (not course and re.fullmatch(r"(?:[0-9]|1[0-9]|20)/20", word)
                 and re.search(r"\b\d+/20\b", section.text)):
             continue
         if (has_number or is_code) and word.casefold() not in facts:
@@ -110,11 +125,12 @@ def output_error(question: Question, section: SectionHit) -> str | None:
     if re.search(r"\b(?:euros?|dollars?)\b|[€$£]", question.question, re.IGNORECASE):
         if not re.search(r"\b(?:euros?|dollars?)\b|[€$£]", section.text, re.IGNORECASE):
             return "unsafe_output"
-    if not grounded_in(question.answer, section.text):
+    if not grounded_in(question.answer, section.text, slide=course):
         return "unsupported_answer"
     # Check only the question. The quoted answer would always match the source.
     if not relevant_question(question.question, section):
         return "unrelated_question"
-    if not answerable(question):
+    # The workshop's fee, deadline and enrolment rules are specific to regulations.
+    if not course and not answerable(question):
         return "unanswerable"
     return None

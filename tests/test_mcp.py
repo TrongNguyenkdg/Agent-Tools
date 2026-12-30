@@ -15,12 +15,13 @@ def run_with_server(fn):
     return asyncio.run(go())
 
 
-def test_server_lists_the_four_tools():
+def test_server_lists_lecture_and_workshop_tools():
     # Check discovery because the agent builds its tool list from this response.
     async def names(mcp):
         return sorted(t.name for t in (await mcp.list_tools()).tools)
 
-    assert run_with_server(names) == ["get_course", "get_section", "search_courses", "search_regulations"]
+    assert run_with_server(names) == ["get_course", "get_section", "get_slide",
+                                      "search_courses", "search_material", "search_regulations"]
 
 
 def test_get_section_works_over_mcp():
