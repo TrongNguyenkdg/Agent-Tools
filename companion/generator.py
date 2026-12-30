@@ -11,6 +11,7 @@ from dataclasses import dataclass
 from companion.llm import MODEL
 from companion.retrieval import Chunk
 
+# Give the fixed pipeline one passage so its question can be verified against that passage.
 GEN_PROMPT = """You write exam practice questions for a study assistant.
 Use ONLY the source text below. Write one question a student can answer from this text,
 and give the short correct answer, copied from the text.
@@ -22,6 +23,8 @@ SOURCE ({source}):
 
 @dataclass
 class Draft:
+    """Keep the source ID with the proposed answer for independent verification."""
+
     question: str
     expected: str
     chunk_id: str
@@ -40,12 +43,14 @@ def parse_json(text: str | None) -> dict | None:
 
 
 def chat(client, prompt: str, model: str = MODEL) -> str:
+    """Use a single low-variation call for each stage of the fixed pipeline."""
     response = client.chat.completions.create(
         model=model, temperature=0, messages=[{"role": "user", "content": prompt}])
     return response.choices[0].message.content or ""
 
 
 def generate_question(chunk: Chunk, client, model: str = MODEL) -> Draft | None:
+    """Reject incomplete drafts and attach the known source ID rather than asking the model for it."""
     data = parse_json(chat(client, GEN_PROMPT.format(source=chunk.id, text=chunk.text), model))
     if not data or not data.get("question") or not data.get("answer"):
         return None

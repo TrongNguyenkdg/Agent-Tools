@@ -30,6 +30,7 @@ def key_words(text: str) -> set[str]:
 
 
 def agrees(expected: str, answer: str, threshold: float = 0.6) -> bool:
+    """Compare content words so small wording changes do not force a rejection."""
     if not answer.strip() or NOT_IN_SOURCE in answer:
         return False
     wanted = key_words(expected)
@@ -39,5 +40,6 @@ def agrees(expected: str, answer: str, threshold: float = 0.6) -> bool:
 
 
 def verify(draft: Draft, chunk: Chunk, client, model: str = MODEL) -> bool:
+    # Withhold the expected answer so the verifier must derive its own from the source.
     answer = chat(client, VERIFY_PROMPT.format(text=chunk.text, question=draft.question), model)
     return agrees(draft.expected, answer)

@@ -10,6 +10,8 @@ from companion.verifier import verify
 
 @dataclass
 class Report:
+    """Separate parsing failures from verifier rejections so each rate has a clear meaning."""
+
     sections: int = 0
     unparsed: int = 0
     rejected: int = 0
@@ -23,10 +25,12 @@ class Report:
 
 
 def build(chunks: list[Chunk], client, model: str = MODEL) -> Report:
+    """Generate and verify one draft per section, keeping only supported questions."""
     report = Report()
     for chunk in chunks:
         report.sections += 1
         draft = generate_question(chunk, client, model)
+        # A malformed reply cannot be checked, so exclude it from the rejection rate.
         if draft is None:
             report.unparsed += 1
         elif verify(draft, chunk, client, model):

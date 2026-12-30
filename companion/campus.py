@@ -3,6 +3,7 @@
 import json
 from pathlib import Path
 
+# Resolve the catalogue relative to this module so the MCP subprocess can find it.
 DATA = Path(__file__).parent.parent / "data"
 COURSES = json.loads((DATA / "courses.json").read_text(encoding="utf-8"))
 
@@ -13,6 +14,7 @@ class ToolError(Exception):
 
 def search_courses(query: str = "", year: int | None = None) -> list[dict]:
     """Courses whose code, name, lecturer or description contains every word of the query."""
+    # Match all search words across fields so a lecturer name can narrow a course search.
     words = query.lower().split()
     hits = []
     for c in COURSES:
@@ -28,5 +30,6 @@ def get_course(code: str) -> dict:
     for c in COURSES:
         if c["code"].lower() == code.strip().lower():
             return c
+    # Give the model real codes to choose from when its first lookup fails.
     known = ", ".join(c["code"] for c in COURSES)
     raise ToolError(f"Unknown course code '{code}'. Use search_courses to find the code. Known codes: {known}")
