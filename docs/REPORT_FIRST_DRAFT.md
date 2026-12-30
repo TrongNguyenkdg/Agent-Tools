@@ -1,6 +1,6 @@
 # Course companion: evaluation of a writer agent against a baseline
 
-Historical draft only. The figures below are preliminary and differ from the saved evaluation rows. Use the [Word report](../Agent_Tools_Report.docx) for the current comparison and [failure analysis](FAILURE_ANALYSIS.md) for trace evidence.
+Historical draft only. The figures below are preliminary and differ from the saved evaluation rows. Use the [corrected scores](runs/regraded.json) for the current comparison and [failure analysis](FAILURE_ANALYSIS.md) for trace evidence.
 
 ## 1. What the project does
 

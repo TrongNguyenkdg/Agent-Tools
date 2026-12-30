@@ -1,7 +1,7 @@
 # AGENTS.md · guidance for coding agents
 
 ## Project
-A study assistant for the fictional Scheldt Polytechnic. A writer agent uses an MCP server to search the regulations and writes one practice question. Code-based graders check the result; the evaluation compares the agent with a single-prompt baseline. See README.md for the layout and docs/THREAT_MODEL.md for the security design.
+A study assistant for DAI6 lectures and the fictional Scheldt Polytechnic workshop. Use the lecture tools for course questions. The saved comparison covers the workshop regulations. See README.md for the layout and docs/THREAT_MODEL.md for the security design.
 
 ## Workshop starting code
 - Workshop 1 supplied the campus data, model setup, bounded tool loop and single-prompt comparison.
@@ -11,6 +11,9 @@ A study assistant for the fictional Scheldt Polytechnic. A writer agent uses an 
 - Preserve grading checks and the raw reply for invalid JSON or schema errors.
 
 ## Commands
+- `uv run --python 3.12 --script scripts/import_slides.py ../slides` refreshes the lecture files when the sources change.
+- `uv run --locked python -m companion.agent --course "hybrid search"` searches the imported slides.
+- `uv run --locked python -m companion.baseline --deck agents-week-2 --slide 25 "hybrid search"` sends one slide in a single prompt.
 - `uv sync --all-groups`: install dependencies from `uv.lock`
 - `uv run pytest`: run the tests. They must pass without a model server.
 - `uv run python -m companion.agent "<topic>"`: run the agent (needs a model)
@@ -27,6 +30,7 @@ A study assistant for the fictional Scheldt Polytechnic. A writer agent uses an 
 - Tool results go to the model inside `<tool_output>` tags. Keep that in `spotlight()`; do not remove it.
 - Keep secrets in `.env` only. Never commit `.env`. Document new settings in `.env.example`.
 - Regulation text in `data/docs/` is the source of truth. Do not edit it to make a test pass.
+- Reuse the shared `data/lectures/` files and both embedding caches. Keep original slides local. Check OCR text against the source before relying on it.
 - Do not add a grader that calls the model without calibrating it on hand-labelled cases first.
 
 ## Boundaries

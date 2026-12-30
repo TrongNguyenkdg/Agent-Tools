@@ -1,6 +1,6 @@
 # Failure analysis
 
-The live evaluation used commit `3bc3290` and experiment `0e5b95030251b2e6`. The [original rows](runs/eval_rows.jsonl) record the actual decisions and trace IDs. The [corrected summary](runs/regraded.json) scores the same candidates with the updated answerability check. Attempt numbering in this document starts at one. The JSONL field `run` starts at zero.
+Experiment `0e5b95030251b2e6` used the evaluation code, data and lockfile preserved in commit `745de17`. The [original rows](runs/eval_rows.jsonl) record the actual decisions and trace IDs. The [corrected summary](runs/regraded.json) scores the same candidates with the updated answerability check. Attempt numbering in this document starts at one. The JSONL field `run` starts at zero.
 
 ## 1. Retake fee and second registration
 

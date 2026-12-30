@@ -31,7 +31,7 @@ Check each trace ID against the MLflow store. The report uses [the original conf
 1. Start Ollama. From a clean checkout, run `uv run --locked python -m companion.agent "how long is the internship"`. Explain the model's tool choice, token count and source.
 2. Open the saved MLflow experiment with `uv run --locked mlflow ui --backend-store-uri sqlite:///mlflow.db`. In the Traces tab, find `tr-1d4d42246ce9851e204a625163bed739`. Show the model call, tool result, second call and grading decision. On a fresh machine, use the new trace ID printed by the quick check below.
 3. Show a rejected draft from the failure analysis. Explain how the guard prevents display and why the evaluator retains the draft.
-4. Compare the two approaches using the report. Explain the difference between average success and success on all three attempts.
+4. Compare the two approaches using the [graphs](GRAPHS.md). Explain the difference between average success and success on all three attempts.
 5. Both students should practise locating the loop, changing a limit, explaining a tool schema and running the related tests.
 
 A fresh trace for the demo can be generated with `uv run --locked python -m companion.evaluate --mode agent --limit 2 --k 1 --fresh`. This quick check has a different configuration from the report.
