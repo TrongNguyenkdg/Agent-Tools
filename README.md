@@ -44,7 +44,7 @@ The code checks the cited slide, quotation, topic, reference fact and forbidden 
 
 ### Lecture results
 
-The [final run](docs/runs/lecture_rows.jsonl) used the code in commit `2a4a042` with local Qwen3 8B. Cases l31 to l40 are held out: they were written after the first run guided changes to the system, and neither approach had seen them. We have changed the search and the verifier since then, so these numbers describe the older version. The [failure analysis](docs/FAILURE_ANALYSIS.md#what-we-changed-after-the-final-run) lists the changes, and the [procedure](docs/PROCEDURE.md) explains how to run the next comparison.
+The [final run](docs/runs/lecture_rows.jsonl) used the code in commit `2a4a042` with local Qwen3 8B. Cases l31 to l40 are held out: they were written after the first run guided changes to the system, and neither approach had seen them. We have changed the search and the verifier since then, so these numbers describe the older version. The [failure analysis](docs/FAILURE_ANALYSIS.md#what-we-changed-after-the-final-run) lists the changes and a first check of the new version (agent 29 of 40, baseline 25 of 40, on cases we had already studied). The [procedure](docs/PROCEDURE.md) explains how to run the next comparison.
 
 | Metric | Agent | Baseline |
 |---|---:|---:|
