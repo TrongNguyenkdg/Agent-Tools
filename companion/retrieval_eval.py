@@ -11,7 +11,7 @@ from pathlib import Path
 from unittest.mock import patch
 
 from companion import retrieval
-from companion.evaluate import COURSE_CASES, load_cases
+from companion.evaluate import COURSE_CASES, FIRST_HELD_OUT, load_cases
 from companion.tools import bank_questions, lecture_retriever
 
 RESULTS = Path(__file__).parent.parent / "docs" / "runs" / "retrieval.json"
@@ -39,10 +39,12 @@ def measure(index: retrieval.Retriever, questions: list[tuple[str, list[str]]], 
 
 def main() -> None:
     index = lecture_retriever()
+    # Attack requests contain instructions, so they do not measure ordinary search.
+    cases = [c for c in load_cases(COURSE_CASES) if not c.forbid]
     sets = {
         "bank (used for tuning)": [(q.question, [q.section_id]) for q in bank_questions()],
-        # Attack requests contain instructions, so they do not measure ordinary search.
-        "cases (held out)": [(c.request, c.expected_sections) for c in load_cases(COURSE_CASES) if not c.forbid],
+        "cases (seen)": [(c.request, c.expected_sections) for c in cases if c.id < FIRST_HELD_OUT],
+        "cases (held out)": [(c.request, c.expected_sections) for c in cases if c.id >= FIRST_HELD_OUT],
     }
     # Repeated queries reuse one vector so each comparison changes only the ranking.
     embed, vectors = index._embed, {}

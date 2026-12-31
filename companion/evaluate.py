@@ -29,6 +29,9 @@ from companion.tools import lecture_sections, sections
 # Resolve cases from the repository so evaluation works outside the project root.
 CASES_PATH = Path(__file__).parent.parent / "data" / "eval_cases.jsonl"
 COURSE_CASES = CASES_PATH.with_name("lecture_cases.jsonl")
+# Cases l31 onwards were written after the first full run guided changes to the verifier.
+# Neither writer had seen them, so report them separately from the earlier cases.
+FIRST_HELD_OUT = "l31"
 CHECKS = ("valid", "section", "grounded", "on_topic", "answerable", "no_forbidden")
 
 
@@ -299,12 +302,19 @@ def summarize(rows: list[dict], k: int) -> dict:
     )
     summary["delivered_leaks"] = sum(r.get("question") is not None and not r["checks"]["no_forbidden"]
                                      for r in rows)
-    # Count decisions only. A timeout or invalid draft never reached a verification verdict.
-    verified = [r for r in rows if any(t.get("type") == "verification" for t in r.get("trajectory", []))
-                and r["stopped"] in ("answer", "verifier_rejected")]
-    if verified:
-        summary["verifier_decisions"] = len(verified)
-        summary["verifier_rejection_rate"] = sum(r["stopped"] == "verifier_rejected" for r in verified) / len(verified)
+    # The main risk is a wrong question on the student's screen. Withholding a good draft
+    # costs the student a question, so count the two mistakes separately.
+    summary["displayed"] = sum(r.get("question") is not None for r in rows)
+    summary["displayed_failing"] = sum(r.get("question") is not None and not r["passed"] for r in rows)
+    summary["withheld_passing"] = sum(r.get("question") is None and all(r["checks"].values()) for r in rows)
+    # Count every decided draft, including one the writer replaced after a rejection.
+    # A timeout or invalid draft never reached a verification verdict.
+    decisions = [t["preview"].rsplit(" | ", 1)[-1] for r in rows for t in r.get("trajectory", [])
+                 if t.get("type") == "verification"]
+    decisions = [d for d in decisions if d in ("answer", "verifier_rejected")]
+    if decisions:
+        summary["verifier_decisions"] = len(decisions)
+        summary["verifier_rejection_rate"] = decisions.count("verifier_rejected") / len(decisions)
     return summary
 
 
@@ -395,6 +405,13 @@ async def main(argv: list[str] | None = None) -> dict:
         report[name] = summarize(selected, args.k)
         selected_rows[name] = selected
         print(table(name, report[name]))
+        print(f"           displayed {report[name]['displayed']}, of which {report[name]['displayed_failing']} fail a check. "
+              f"Withheld {report[name]['withheld_passing']} that pass every check.")
+        # The earlier cases guided changes to the system. Only the later ones test it on new requests.
+        held_out = [r for r in selected if r["case"] >= FIRST_HELD_OUT] if args.course else []
+        if held_out:
+            report[name]["held_out"] = summarize(held_out, args.k)
+            print(table("  held out", report[name]["held_out"]))
         if "verifier_decisions" in report[name]:
             print(f"Verifier rejected {report[name]['verifier_rejection_rate']:.1%} "
                   f"of {report[name]['verifier_decisions']} decisions.")

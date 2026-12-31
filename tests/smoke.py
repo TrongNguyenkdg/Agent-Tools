@@ -62,7 +62,7 @@ async def lecture_smoke(mlflow, output: Path) -> None:
                         "section_id": slide.id})
     read = reply(tool_calls=[call("get_slide", json.dumps({"section_id": slide.id}))])
     # get_slide needs no embeddings, so CI can run this without a model server.
-    model = ScriptedLLM([read, draft, str(choices.index(answer) + 1), read, draft, "NOT_IN_SOURCE"])
+    model = ScriptedLLM([read, draft, str(choices.index(answer) + 1), read, draft, "NOT_IN_SOURCE", draft])
     path = output / f"scripted-{uuid4().hex}.jsonl"
     async with Client(SERVER) as mcp:
         await run_cases([case], 2, "agent", path=path, mcp=mcp, llm=model, trace=mlflow.start_span)

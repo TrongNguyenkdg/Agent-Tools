@@ -195,6 +195,7 @@ def verify_question(result: AgentResult, question: Question, slide: SectionHit, 
     result.steps += 1
     # Show the decision and cost without printing rejected text as study material.
     started = time.perf_counter()
+    selected = None
     context = trace(name="verify_question", span_type="CHAIN") if trace else nullcontext()
     with context as span:
         if span:
@@ -207,16 +208,17 @@ def verify_question(result: AgentResult, question: Question, slide: SectionHit, 
             result.tokens = result.input_tokens = result.output_tokens = None
             result.stopped_because = "verifier_error"
         else:
+            selected = decision.answer
             if result.charge(decision.tokens, decision.input_tokens, decision.output_tokens, token_budget):
                 result.stopped_because = "answer" if decision.accepted else "verifier_rejected"
                 if decision.accepted:
                     result.question = question
                     result.rejected = None
         if span:
-            span.set_outputs({"decision": result.stopped_because, "tokens": result.tokens})
+            span.set_outputs({"decision": result.stopped_because, "selected": selected, "tokens": result.tokens})
     result.trajectory.append({
         "step": result.steps, "type": "verification", "tool": None, "arguments": None,
-        "preview": f"Verifier | {slide.id} | {result.stopped_because}",
+        "preview": f"Verifier | {slide.id} | {result.stopped_because}", "selected": selected,
         "error": result.question is None, "tokens_so_far": result.tokens,
         "seconds": round(time.perf_counter() - started, 3),
     })
@@ -280,9 +282,14 @@ async def run_agent(request: str, *, mcp, llm=None, model: str = MODEL, max_step
     read_sections: dict[str, SectionHit] = {}
     # Give the lecture writer one chance to correct a paraphrase within the same budget.
     correction: SectionHit | None = None
+    # A rejected draft also gets one more attempt. More retries would give a wrong answer
+    # more chances to pass, and every one costs two model calls.
+    retried = False
 
-    for step in range(result.steps + 1, max_steps + 1):
-        result.steps = step
+    # Verification also spends a step, so count from the result rather than a separate index.
+    while result.steps < max_steps:
+        result.steps += 1
+        step = result.steps
         # The model proposes actions. Only the application can execute them through MCP.
         usage = None
         try:
@@ -353,7 +360,9 @@ async def run_agent(request: str, *, mcp, llm=None, model: str = MODEL, max_step
 
             # Only evidence returned during this request can support the cited section.
             section = read_sections.get(question.section_id)
-            reason = output_error(question, section, course=course, request=request) if section else "invalid_citation"
+            reason = (output_error(question, section, course=course, request=request,
+                                   retrieved=read_sections.values() if course else ())
+                      if section else "invalid_citation")
             if course and reason == "unsupported_answer" and correction is None and step < max_steps:
                 correction = section
                 # A numbered choice avoids a second transcription error.
@@ -368,6 +377,9 @@ async def run_agent(request: str, *, mcp, llm=None, model: str = MODEL, max_step
                     "tokens_so_far": result.tokens, "seconds": 0.0,
                 })
                 continue
+            # Asking the verifier about the same pair again cannot add evidence.
+            if retried and question == result.rejected:
+                return result
             if reason:
                 result.stopped_because = reason
                 result.rejected = question
@@ -382,6 +394,21 @@ async def run_agent(request: str, *, mcp, llm=None, model: str = MODEL, max_step
             else:
                 result.stopped_because = "answer"
                 result.question = question
+            # A new draft needs one call for the writer and one for the verifier.
+            if (course and not retried and max_steps - result.steps >= 2
+                    and result.stopped_because in ("verifier_rejected", "unanswerable")):
+                retried = True
+                # Withhold the verifier's own choice. Copying it would make the check circular.
+                messages.append({"role": "assistant", "content": msg.content})
+                messages.append({"role": "user", "content": f"A second reader could not confirm this answer from "
+                                 f"{question.section_id}. Choose another passage or slide that directly answers "
+                                 f"the request, or call {search} with different words. Return the same JSON keys."})
+                result.trajectory.append({
+                    "step": result.steps, "tool": None, "arguments": None,
+                    "preview": "Writer | asked for another draft", "error": False,
+                    "tokens_so_far": result.tokens, "seconds": 0.0,
+                })
+                continue
             return result
 
         # The next model call needs the assistant's requests before the matching results.

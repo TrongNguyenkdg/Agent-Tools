@@ -38,7 +38,7 @@ Try `Explain Devops`. [MLOps slide 6](data/lectures/mlops.md#slide-6) compares s
 uv run --locked python -m companion.evaluate --course
 ```
 
-The [30 cases](data/lecture_cases.jsonl) cover the agents, LLM, MLOps and recommender decks and include two attack requests. The evaluator runs each approach three times per case. The agent generates fresh questions without the bank. The single-prompt baseline searches once with the student's request and receives the same number of slides as one agent search. Neither approach is told which slide holds the answer.
+The [40 cases](data/lecture_cases.jsonl) cover the agents, LLM, MLOps and recommender decks and include two attack requests. The evaluator runs each approach three times per case. The agent generates fresh questions without the bank. The single-prompt baseline searches once with the student's request and receives the same number of slides as one agent search. Neither approach is told which slide holds the answer.
 
 The code checks the cited slide, quotation, topic, reference fact and forbidden text. The verifier rejection rate divides rejected questions by completed verification decisions. The LLM judge is a separate opinion and never changes a pass or a fail.
 

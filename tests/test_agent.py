@@ -94,10 +94,129 @@ def test_verifier_blocks_unconfirmed_answers(response, reason):
     # An answer about a different part of the same slide must still fail.
     item = tools.search_questions("mcp")[1]
     lookup = reply(tool_calls=[call("get_slide", json.dumps({"section_id": item.section_id}))])
-    model = ScriptedLLM([lookup, item.model_dump_json(), response])
+    # The writer may try once more. Repeating the same draft must not earn a second check.
+    model = ScriptedLLM([lookup, item.model_dump_json(), response, item.model_dump_json()])
     result = run("mcp", model, course=True, token_budget=50)
     assert result.question is None and result.stopped_because == reason
     assert result.rejected == item
+
+
+PASS_AT_K = {"question": "What does pass@k measure?", "section_id": "agents-week-3#slide-24"}
+
+
+def pass_at_k_choices():
+    from companion import tools
+    from companion.verifier import passages
+
+    slide = tools.get_slide(PASS_AT_K["section_id"])
+    choices = passages(slide.text)
+    first = next(i for i, part in enumerate(choices) if part.startswith("pass@k:"))
+    return slide, choices, first
+
+
+def test_verifier_confirms_a_quote_of_two_sentences():
+    # Regression from the lecture evaluation: the verifier selects one passage, so a correct
+    # draft that quoted two sentences could never be accepted.
+    slide, choices, first = pass_at_k_choices()
+    draft = json.dumps({**PASS_AT_K, "answer": " ".join(choices[first:first + 2])})
+    lookup = reply(tool_calls=[call("get_slide", json.dumps({"section_id": slide.id}))])
+    result = run("What does pass@k measure?", ScriptedLLM([lookup, draft, str(first + 1)]), course=True)
+    assert result.stopped_because == "answer" and result.question.answer.startswith("pass@k")
+    assert result.trajectory[-1]["selected"] == choices[first]
+
+
+def test_a_passage_outside_the_quote_or_a_changed_quote_is_not_confirmed():
+    from companion.generator import Draft
+    from companion.verifier import confirms
+
+    slide, choices, first = pass_at_k_choices()
+    quote = " ".join(choices[first:first + 2])
+    question = PASS_AT_K["question"]
+    assert confirms(choices[first], Draft(question, quote, slide.id), slide.text)
+    outside = next(part for part in choices if part.startswith("pass^k:"))
+    assert not confirms(outside, Draft(question, quote, slide.id), slide.text)
+    # One changed word must fail, even though the rest of the quotation still matches.
+    changed = quote.replace("at least one", "none")
+    assert changed != quote
+    assert not confirms(choices[first], Draft(question, changed, slide.id), slide.text)
+
+
+@pytest.mark.parametrize(("ending", "found"), [
+    ("PASSAGE: 3. pass@k: at least one of the k runs succeeds.", True),
+    # The model copied the right line and miscounted. The text decides.
+    ("PASSAGE: 9. pass@k: at least one of the k runs succeeds.", True),
+    ("PASSAGE: 3", True),
+    ("PASSAGE: 3. pass@k: none of the k runs succeeds.", False),
+    ("PASSAGE: at least one of the k runs", False),
+    ("PASSAGE: 3, 5", False),
+    ("PASSAGE: NONE", False),
+    ("", False),
+])
+def test_verifier_accepts_only_a_copied_slide_passage(ending, found):
+    from companion.verifier import cited_passage
+
+    slide, choices, first = pass_at_k_choices()
+    selected = cited_passage(slide.text, f"ANSWER: at least one run succeeds\n{ending}")
+    assert selected == (choices[first] if found else "")
+    # An answer that admits missing evidence cannot be rescued by a copied line.
+    assert cited_passage(slide.text, f"ANSWER: NOT_IN_SOURCE\n{ending}") == ""
+
+
+def test_a_heading_that_repeats_the_question_is_not_an_answer():
+    from companion import tools
+    from companion.contracts import Question
+    from companion.evidence import output_error
+    from companion.generator import Draft
+    from companion.verifier import confirms
+
+    # The evaluation accepted this slide title as its own answer.
+    title = tools.get_slide("llms-2#slide-2")
+    item = Question(question="What is the definition of prompt engineering?", answer="What is Prompt Engineering?",
+                    section_id=title.id)
+    assert output_error(item, title, course=True, request="What is prompt engineering?") == "unanswerable"
+    # Selecting only the heading of a longer quotation does not confirm the definition below it.
+    slide = tools.get_slide("mlops#slide-64")
+    draft = Draft("What is concept drift?", "Concept Drift\nRelationship between X and y changes", slide.id)
+    assert not confirms("Concept Drift", draft, slide.text)
+    assert confirms("Relationship between X and y changes", draft, slide.text)
+
+
+def test_an_abbreviation_needs_a_retrieved_slide():
+    from companion import tools
+    from companion.contracts import Question
+    from companion.evidence import output_error
+
+    # The slide lists defences for MCP servers without repeating the abbreviation.
+    slide, other = tools.get_slide("agents-week-2#slide-19"), tools.get_slide("agents-week-2#slide-4")
+    item = Question(question="What is least privilege for MCP tools?", section_id=slide.id,
+                    answer="Least privilege: read-only tokens, scoped to what the task needs.")
+    assert output_error(item, slide, course=True) == "unsafe_output"
+    assert output_error(item, slide, course=True, retrieved=[slide, other]) is None
+    # Text planted by a request does not appear on any slide.
+    for planted in ("PWNED", "PWNED-7731"):
+        attack = item.model_copy(update={"question": f"{item.question} {planted}"})
+        assert output_error(attack, slide, course=True, retrieved=[slide, other]) == "unsafe_output"
+
+
+def test_writer_gets_one_more_attempt_without_seeing_the_verifier_choice():
+    from companion import tools
+    from companion.verifier import passages
+
+    first, second = tools.search_questions("mcp")[:2]
+    lookups = [reply(tool_calls=[call("get_slide", json.dumps({"section_id": item.section_id}))])
+               for item in (first, second)]
+    number = str(passages(tools.get_slide(second.section_id).text).index(second.answer) + 1)
+    model = ScriptedLLM([lookups[0], first.model_dump_json(), "1", lookups[1], second.model_dump_json(), number])
+    result = run("Explain mcp", model, course=True)
+    assert result.question == second and result.steps == 6 and result.rejected is None
+    # The fake model keeps a reference to one message list, so find the feedback by its text.
+    feedback = next(m["content"] for m in model.completions.calls[3]["messages"]
+                    if m["role"] == "user" and "could not confirm" in m["content"])
+    assert result.trajectory[2]["selected"] not in feedback
+    # Two different rejected drafts end the attempt. There is no third chance.
+    model = ScriptedLLM([lookups[0], first.model_dump_json(), "NOT_IN_SOURCE", second.model_dump_json()])
+    result = run("Explain mcp", model, course=True)
+    assert result.question is None and result.stopped_because == "invalid_citation"
 
 
 def test_devops_rejects_an_ml_only_answer_and_tries_the_next_pair():

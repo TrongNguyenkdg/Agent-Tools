@@ -31,7 +31,7 @@
       "mrr_at_10": 0.803
     }
   },
-  "cases (held out)": {
+  "cases (seen)": {
     "BM25, before": {
       "questions": 28,
       "hit_at_1": 10,
@@ -61,6 +61,38 @@
       "hit_at_1": 19,
       "hit_at_4": 25,
       "mrr_at_10": 0.779
+    }
+  },
+  "cases (held out)": {
+    "BM25, before": {
+      "questions": 10,
+      "hit_at_1": 7,
+      "hit_at_4": 10,
+      "mrr_at_10": 0.85
+    },
+    "BM25": {
+      "questions": 10,
+      "hit_at_1": 6,
+      "hit_at_4": 10,
+      "mrr_at_10": 0.8
+    },
+    "Embeddings": {
+      "questions": 10,
+      "hit_at_1": 10,
+      "hit_at_4": 10,
+      "mrr_at_10": 1.0
+    },
+    "Hybrid, before": {
+      "questions": 10,
+      "hit_at_1": 10,
+      "hit_at_4": 10,
+      "mrr_at_10": 1.0
+    },
+    "Hybrid": {
+      "questions": 10,
+      "hit_at_1": 10,
+      "hit_at_4": 10,
+      "mrr_at_10": 1.0
     }
   }
 }

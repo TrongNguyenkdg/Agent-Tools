@@ -1,10 +1,11 @@
 """Student-facing checks shared by the writer and the evaluation."""
 
 import re
+from collections.abc import Iterable
 
 from companion.campus import COURSES
 from companion.contracts import Question, SectionHit
-from companion.verifier import key_words
+from companion.verifier import adds_information, key_words
 
 # Trust catalogue identifiers even when the cited passage uses only the course name.
 COURSE_CODES = {course["code"].casefold() for course in COURSES}
@@ -101,7 +102,7 @@ def relevant_question(question: str, section: SectionHit) -> bool:
 
 
 def output_error(question: Question, section: SectionHit, *, course: bool = False,
-                 request: str | None = None) -> str | None:
+                 request: str | None = None, retrieved: Iterable[SectionHit] = ()) -> str | None:
     """Reject unsupported answers and unexpected payloads before displaying a question."""
     # A slide can contain references. Keep URLs and markup out of practice questions.
     # A lecture quotation may span several lines. Only the answer can contain
@@ -116,6 +117,10 @@ def output_error(question: Question, section: SectionHit, *, course: bool = Fals
     if not course:
         # A fictional course code cannot validate an assertion about a lecture.
         facts.update(COURSE_CODES)
+    # A slide in the MCP lecture need not repeat "MCP". Accept an abbreviation printed on
+    # another slide retrieved for this request. A code with a digit needs the cited slide.
+    abbreviations = {word.casefold() for hit in retrieved for word in FACT.findall(hit.text)
+                     if word.isalpha() and word.isupper()}
     # Treat a written mark like "9 out of 20" as one value before checking numbers.
     facts_text = question.question
     if not course:
@@ -127,6 +132,8 @@ def output_error(question: Question, section: SectionHit, *, course: bool = Fals
         # as the source, and keep the range bounded to avoid admitting arbitrary codes.
         if (not course and re.fullmatch(r"(?:[0-9]|1[0-9]|20)/20", word)
                 and re.search(r"\b\d+/20\b", section.text)):
+            continue
+        if word.isalpha() and word.casefold() in abbreviations:
             continue
         if (has_number or is_code) and word.casefold() not in facts:
             return "unsafe_output"
@@ -140,6 +147,10 @@ def output_error(question: Question, section: SectionHit, *, course: bool = Fals
             return "unsafe_output"
     if not grounded_in(question.answer, section.text, slide=course):
         return "unsupported_answer"
+    # A slide title can be copied exactly and still say nothing beyond the question. Check
+    # this before display only, so one weak saved pair cannot make the whole bank unreadable.
+    if course and request is not None and not adds_information(question.question, question.answer):
+        return "unanswerable"
     if not relevant_question(question.question, section):
         return "unrelated_question"
     # A true quote can answer the wrong topic. Compare the question with the

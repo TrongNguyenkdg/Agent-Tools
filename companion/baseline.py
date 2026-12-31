@@ -93,7 +93,9 @@ def run_baseline(request: str, *, llm=None, model: str = MODEL, course: bool = F
         return BaselineResult(None, tokens, seconds, "invalid_output", **usage)
     # Apply the same display checks to the baseline so both approaches face the same rules.
     section = sources.get(question.section_id)
-    reason = output_error(question, section, course=course, request=request) if section else "invalid_citation"
+    reason = (output_error(question, section, course=course, request=request,
+                           retrieved=sources.values() if course else ())
+              if section else "invalid_citation")
     if reason:
         return BaselineResult(None, tokens, seconds, reason, rejected=question, **usage)
     return BaselineResult(question, tokens, seconds, **usage)

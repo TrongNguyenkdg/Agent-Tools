@@ -58,6 +58,8 @@ class Verification(BaseModel):
     """Keep the independent decision and its cost together for the agent and evaluator."""
 
     accepted: bool
+    # The passage the verifier chose, so a rejection can be explained from the trace.
+    answer: str
     tokens: int | None
     input_tokens: int | None
     output_tokens: int | None

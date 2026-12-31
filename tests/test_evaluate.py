@@ -56,7 +56,7 @@ def test_lecture_evaluation_uses_fresh_drafts_and_a_searching_baseline(tmp_path,
     item = search_questions("mcp")[0]
     lookup = reply(tool_calls=[call("get_slide", '{"section_id":"agents-week-2#slide-4"}')])
     draft = item.model_dump_json()
-    model = ScriptedLLM([lookup, draft, "7", lookup, draft, "NOT_IN_SOURCE", draft])
+    model = ScriptedLLM([lookup, draft, "7", lookup, draft, "NOT_IN_SOURCE", draft, draft])
     path = tmp_path / "rows.jsonl"
 
     async def compare():
@@ -68,7 +68,10 @@ def test_lecture_evaluation_uses_fresh_drafts_and_a_searching_baseline(tmp_path,
     rows = list(finished_runs(path).values())
     assert [r["passed"] for r in rows] == [True, False, True]
     assert rows[1]["question"] is None
-    assert summarize(rows[:2], 2)["verifier_rejection_rate"] == 0.5
+    summary = summarize(rows[:2], 2)
+    assert summary["verifier_rejection_rate"] == 0.5
+    # The rejected draft was correct, so it counts as a question the student missed.
+    assert (summary["displayed"], summary["displayed_failing"], summary["withheld_passing"]) == (1, 0, 1)
     prompt = model.completions.calls[-1]["messages"][0]["content"]
     # The prompt holds the search results, including slides that are not the reference answer.
     assert "[agents-week-2#slide-4]" in prompt and prompt.count("#slide-") == 4
