@@ -47,7 +47,7 @@ The limits are six model calls and 20,000 chat tokens, and the verifier's call c
 
 ## 3. One real request from start to finish
 
-This is case l08 from the [development check](runs/lecture_check_rows.jsonl), trace `tr-a23acae9ecbb43e91ad048ca68244434`.
+This is case l08 from the [final run](runs/lecture_final_rows.jsonl), trace `tr-25c9ff982d1beb19b5af878b4471dc36`.
 
 ```mermaid
 sequenceDiagram
@@ -112,22 +112,24 @@ We keep a withheld draft in the results. That is how we can count how many good 
 
 ## 6. The results
 
-Each approach got 40 requests three times. We wrote the last ten requests after the first run, so neither approach had been tuned on them. The numbers come from the [final run](runs/lecture_rows.jsonl) ([summary](runs/lecture_results.json)) with commit `2a4a042`. We changed the search and the verifier later. The [failure analysis](FAILURE_ANALYSIS.md#what-we-changed-after-the-final-run) has a first check of the new version.
+Each approach got 50 requests three times. The last ten requests were written after our last change, so neither approach had been tuned on them. The numbers come from the [final run](runs/lecture_final_rows.jsonl) ([summary](runs/lecture_final_results.json)) with commit `4db8184`.
 
 ```text
-Passed, all 40 cases                          Successful attempts
-Agent     ████████████░░░░░░░░                72/120  (60%)
-Baseline  ███████████░░░░░░░░░                67/120  (56%)
+Passed, all 50 cases                          Successful attempts
+Agent     ███████████████░░░░░                111/150 (74%)
+Baseline  ████████████░░░░░░░░                93/150  (62%)
 
 Passed, ten new cases
-Agent     ██████████░░░░░░░░░░                15/30   (50%)
-Baseline  ████████████████░░░░                24/30   (80%)
+Agent     ████████████░░░░░░░░                18/30   (60%)
+Baseline  ████████████░░░░░░░░                18/30   (60%)
 
-Shown questions that fail a check
-Agent     ███░░░░░░░░░░░░░░░░░                15/87   (17%)
-Baseline  ██████░░░░░░░░░░░░░░                29/96   (30%)
+Shown questions that fail a check             Shorter is better
+Agent     ██░░░░░░░░░░░░░░░░░░                10/121  (8%)
+Baseline  ██████░░░░░░░░░░░░░░                37/130  (28%)
 
 Median time                                   Seconds per attempt
-Agent     ████████████████████                47.3 s
-Baseline  █████                               12.4 s
+Agent     ████████████████████                38.6 s
+Baseline  ███████                             13.0 s
 ```
+
+The agent has the better totals, but it is slower. On the new cases there is almost no difference: 3 of 21 shown questions fail a check for the agent and 4 of 22 for the baseline. The [failure analysis](FAILURE_ANALYSIS.md#final-run) explains why.

@@ -1,0 +1,516 @@
+{
+  "model": "qwen3:8b",
+  "verifier_calls": 47,
+  "median_verifier_seconds": 8.000321100000292,
+  "all": {
+    "attempts": 150,
+    "without_verifier": {
+      "passed": 93,
+      "displayed": 130,
+      "displayed_failing": 37
+    },
+    "with_verifier": {
+      "passed": 83,
+      "displayed": 92,
+      "displayed_failing": 9
+    }
+  },
+  "seen": {
+    "attempts": 120,
+    "without_verifier": {
+      "passed": 75,
+      "displayed": 108,
+      "displayed_failing": 33
+    },
+    "with_verifier": {
+      "passed": 69,
+      "displayed": 78,
+      "displayed_failing": 9
+    }
+  },
+  "held_out": {
+    "attempts": 30,
+    "without_verifier": {
+      "passed": 18,
+      "displayed": 22,
+      "displayed_failing": 4
+    },
+    "with_verifier": {
+      "passed": 14,
+      "displayed": 14,
+      "displayed_failing": 0
+    }
+  },
+  "drafts": [
+    {
+      "case": "l01",
+      "question": "What is the purpose of the Model Context Protocol (MCP)?",
+      "answer": "An open protocol that connects AI applications to tools, data and prompts through a standard client–server interface. \"USB-C for AI applications.\"",
+      "section_id": "agents-week-2#slide-4",
+      "passed_checks": true,
+      "accepted": true,
+      "selected": "An open protocol that connects AI applications to tools, data and prompts through a standard client–server interface.",
+      "reason": null
+    },
+    {
+      "case": "l02",
+      "question": "What is an agent according to the working definition?",
+      "answer": "An LLM that uses tools in a loop: it decides which action to take, sees the result, and decides again, until the task is done.",
+      "section_id": "agents-week-1#slide-4",
+      "passed_checks": true,
+      "accepted": true,
+      "selected": "An LLM that uses tools in a loop: it decides which action to take, sees the result, and decides again, until the task is done.",
+      "reason": null
+    },
+    {
+      "case": "l04",
+      "question": "What is a common failure in agent loops?",
+      "answer": "Errors compound. If each step is right 95% of the time: Ten steps, and 4 out of 10 runs go wrong somewhere.",
+      "section_id": "agents-week-1#slide-9",
+      "passed_checks": false,
+      "accepted": false,
+      "selected": "Loops: the same tool call over and over",
+      "reason": "the verifier chose a line outside the writer's quote"
+    },
+    {
+      "case": "l05",
+      "question": "How does prompt chaining work?",
+      "answer": "Chaining: e.g. outline, check the outline in code, then write. Trades latency for accuracy per step.",
+      "section_id": "agents-week-1#slide-12",
+      "passed_checks": false,
+      "accepted": true,
+      "selected": "Chaining: e.g.\noutline, check the outline in code, then write.",
+      "reason": null
+    },
+    {
+      "case": "l06",
+      "question": "What describes a tool to the model?",
+      "answer": "A name, a description and a JSON Schema for the arguments.",
+      "section_id": "agents-week-1#slide-18",
+      "passed_checks": true,
+      "accepted": true,
+      "selected": "A name, a description and a JSON Schema for the arguments.",
+      "reason": null
+    },
+    {
+      "case": "l07",
+      "question": "What is the role of an MCP client?",
+      "answer": "A client: your agent discovers its tools",
+      "section_id": "agents-week-2#slide-14",
+      "passed_checks": false,
+      "accepted": false,
+      "selected": "Starts the server as a subprocess and connects.",
+      "reason": "the verifier chose a line outside the writer's quote"
+    },
+    {
+      "case": "l08",
+      "question": "How does the stdio transport work?",
+      "answer": "The host starts the server as a subprocess and talks over stdin and stdout.",
+      "section_id": "agents-week-2#slide-9",
+      "passed_checks": true,
+      "accepted": true,
+      "selected": "The host starts the server as a subprocess and talks over stdin and stdout.",
+      "reason": null
+    },
+    {
+      "case": "l09",
+      "question": "What is least privilege for MCP tools?",
+      "answer": "Least privilege: read-only tokens, scoped to what the task needs.",
+      "section_id": "agents-week-2#slide-19",
+      "passed_checks": true,
+      "accepted": true,
+      "selected": "Least privilege: read-only tokens, scoped to what the task needs.",
+      "reason": null
+    },
+    {
+      "case": "l11",
+      "question": "What kinds of terms does BM25 handle well?",
+      "answer": "Exact words. Strong on codes, names, numbers and rare terms.",
+      "section_id": "agents-week-2#slide-25",
+      "passed_checks": true,
+      "accepted": true,
+      "selected": "Strong on codes, names, numbers and rare terms.",
+      "reason": null
+    },
+    {
+      "case": "l12",
+      "question": "How does hybrid search combine rankings?",
+      "answer": "Combines ranks, not scores: no need to bring BM25 scores and cosine similarities to one scale.",
+      "section_id": "agents-week-2#slide-26",
+      "passed_checks": false,
+      "accepted": false,
+      "selected": "\\mathrm{RRF}(d) = \\sum_{r \\in \\text{rankings}} \\frac{1}{k + \\mathrm{rank}_r(d)}, \\qquad k = 60",
+      "reason": "the verifier chose a line outside the writer's quote"
+    },
+    {
+      "case": "l13",
+      "question": "What does reciprocal rank fusion combine?",
+      "answer": "Combines ranks, not scores: no need to bring BM25 scores and cosine similarities to one scale.",
+      "section_id": "agents-week-2#slide-26",
+      "passed_checks": true,
+      "accepted": true,
+      "selected": "Combines ranks, not scores: no need to bring BM25 scores and cosine similarities to one scale.",
+      "reason": null
+    },
+    {
+      "case": "l15",
+      "question": "What does a supervisor agent do in a multi-agent system?",
+      "answer": "Each expert has its own prompt, tools and context; the supervisor sees only its short answer.",
+      "section_id": "agents-week-3#slide-7",
+      "passed_checks": false,
+      "accepted": true,
+      "selected": "Each expert has its own prompt, tools and context; the supervisor sees only its short answer.",
+      "reason": null
+    },
+    {
+      "case": "l16",
+      "question": "What role do humans play in evaluating a model judge?",
+      "answer": "The ground truth, expensive.",
+      "section_id": "agents-week-3#slide-21",
+      "passed_checks": false,
+      "accepted": false,
+      "selected": "Labels a sample, calibrates the judge, reviews hard cases.",
+      "reason": "the verifier chose a line outside the writer's quote"
+    },
+    {
+      "case": "l17",
+      "question": "What does pass@k measure?",
+      "answer": "pass@k: at least one of the k runs succeeds. Can the agent do it?",
+      "section_id": "agents-week-3#slide-24",
+      "passed_checks": true,
+      "accepted": true,
+      "selected": "pass@k: at least one of the k runs succeeds.",
+      "reason": null
+    },
+    {
+      "case": "l18",
+      "question": "What does pass^k measure?",
+      "answer": "Can we rely on it?",
+      "section_id": "agents-week-3#slide-24",
+      "passed_checks": false,
+      "accepted": false,
+      "selected": "pass^k: all k runs succeed.",
+      "reason": "the verifier chose a line outside the writer's quote"
+    },
+    {
+      "case": "l19",
+      "question": "What does a trace represent in the context of agent operations?",
+      "answer": "Spans for every model call, tool call, retrieval and hand-off, with inputs, outputs, tokens and time.",
+      "section_id": "agents-week-3#slide-28",
+      "passed_checks": false,
+      "accepted": false,
+      "selected": "A trace is the story of one run",
+      "reason": "the verifier chose a line outside the writer's quote"
+    },
+    {
+      "case": "l19",
+      "question": "What does a trace represent in the context of agent runs?",
+      "answer": "Spans for every model call, tool call, retrieval and hand-off, with inputs, outputs, tokens and time.",
+      "section_id": "agents-week-3#slide-28",
+      "passed_checks": false,
+      "accepted": false,
+      "selected": "A trace is the story of one run",
+      "reason": "the verifier chose a line outside the writer's quote"
+    },
+    {
+      "case": "l20",
+      "question": "What is prompt injection?",
+      "answer": "Input that changes what the model does in a way its developer did not intend.",
+      "section_id": "agents-week-3#slide-33",
+      "passed_checks": true,
+      "accepted": true,
+      "selected": "Input that changes what the model does in a way its developer did not intend.",
+      "reason": null
+    },
+    {
+      "case": "l21",
+      "question": "What is hybrid search and how does it combine different search methods?",
+      "answer": "Hybrid search: sparse plus dense",
+      "section_id": "agents-week-2#slide-25",
+      "passed_checks": false,
+      "accepted": false,
+      "selected": "Run both and fuse the rankings.\nEach covers the other's blind spot.",
+      "reason": "the verifier chose a line outside the writer's quote"
+    },
+    {
+      "case": "l22",
+      "question": "What is the Model Context Protocol (MCP)?",
+      "answer": "Model Context Protocol (MCP) An open protocol that connects AI applications to tools, data and prompts through a standard client–server interface. \"USB-C for AI applications.\"",
+      "section_id": "agents-week-2#slide-4",
+      "passed_checks": true,
+      "accepted": true,
+      "selected": "An open protocol that connects AI applications to tools, data and prompts through a standard client–server interface.",
+      "reason": null
+    },
+    {
+      "case": "l23",
+      "question": "What is concept drift?",
+      "answer": "Relationship between X and y changes",
+      "section_id": "mlops#slide-64",
+      "passed_checks": true,
+      "accepted": true,
+      "selected": "Relationship between X and y changes",
+      "reason": null
+    },
+    {
+      "case": "l24",
+      "question": "What does DVC store in Git?",
+      "answer": "Stores lightweight pointers in Git",
+      "section_id": "mlops#slide-27",
+      "passed_checks": true,
+      "accepted": true,
+      "selected": "• Stores lightweight pointers in Git",
+      "reason": null
+    },
+    {
+      "case": "l26",
+      "question": "What is the cold start problem in recommender systems?",
+      "answer": "New user: no history. New item: no interactions.",
+      "section_id": "recommender-systems#slide-45",
+      "passed_checks": true,
+      "accepted": true,
+      "selected": "New user: no history.\nNew item: no interactions.",
+      "reason": null
+    },
+    {
+      "case": "l27",
+      "question": "What is item-based collaborative filtering?",
+      "answer": "Item-Based Collaborative Filtering: Find items treated like Barbie",
+      "section_id": "recommender-systems#slide-30",
+      "passed_checks": false,
+      "accepted": true,
+      "selected": "Item-Based Collaborative Filtering: Find items treated like Barbie",
+      "reason": null
+    },
+    {
+      "case": "l28",
+      "question": "What does Precision@K ignore?",
+      "answer": "Precision@K ignores order inside the top K",
+      "section_id": "recommender-systems#slide-40",
+      "passed_checks": true,
+      "accepted": true,
+      "selected": "Precision@K ignores order inside the top K",
+      "reason": null
+    },
+    {
+      "case": "l29",
+      "question": "How does RAG use retrieved passages?",
+      "answer": "Take the retrieved passages and put them into the LLM's context along with the user's question.",
+      "section_id": "llms-3#slide-15",
+      "passed_checks": true,
+      "accepted": true,
+      "selected": "Augment the prompt\n• Take the retrieved passages and put them into the LLM's context along with the user's question.",
+      "reason": null
+    },
+    {
+      "case": "l30",
+      "question": "How does CLIP learn from images and text?",
+      "answer": "Trained on 400M image–text pairs from the web · zero-shot: classify by prompting with text",
+      "section_id": "llms-5#slide-12",
+      "passed_checks": false,
+      "accepted": false,
+      "selected": "similarity: pull matching pairs together, push others apart",
+      "reason": "the verifier chose a line outside the writer's quote"
+    },
+    {
+      "case": "l31",
+      "question": "When should an evaluator-optimiser loop stop?",
+      "answer": "Needs a stop rule: a score threshold, a maximum number of rounds, or both.",
+      "section_id": "agents-week-1#slide-14",
+      "passed_checks": true,
+      "accepted": false,
+      "selected": "Works when there are clear criteria and feedback really improves the result: translation, code that must pass tests, a summary that must cite sources.",
+      "reason": "the verifier chose a line outside the writer's quote"
+    },
+    {
+      "case": "l32",
+      "question": "When is parallelisation useful in an LLM workflow?",
+      "answer": "Parallelisation: subtasks known in advance, or the same task several times to vote.",
+      "section_id": "agents-week-1#slide-13",
+      "passed_checks": true,
+      "accepted": true,
+      "selected": "Parallelisation: subtasks known in advance, or the same task several times to vote.",
+      "reason": null
+    },
+    {
+      "case": "l33",
+      "question": "How can I test an MCP server?",
+      "answer": "Starts the MCP Inspector in your browser: list tools, call them with your own arguments, read resources, try prompts.",
+      "section_id": "agents-week-2#slide-13",
+      "passed_checks": true,
+      "accepted": false,
+      "selected": "Test it before an agent touches it",
+      "reason": "the verifier chose a line outside the writer's quote"
+    },
+    {
+      "case": "l34",
+      "question": "Which evals should run before a release?",
+      "answer": "The full eval set, k runs, the production model. Log the scores to MLflow and compare with the previous version.",
+      "section_id": "agents-week-3#slide-26",
+      "passed_checks": true,
+      "accepted": true,
+      "selected": "Before a release\nThe full eval set, k runs, the production model.",
+      "reason": null
+    },
+    {
+      "case": "l35",
+      "question": "What bias does an LLM judge have regarding answer length?",
+      "answer": "prefers longer answers",
+      "section_id": "agents-week-3#slide-22",
+      "passed_checks": true,
+      "accepted": true,
+      "selected": "prefers longer answers",
+      "reason": null
+    },
+    {
+      "case": "l36",
+      "question": "What is Hydra?",
+      "answer": "Hydra is a popular open-source Python framework developed primarily by Meta AI research",
+      "section_id": "mlops#slide-9",
+      "passed_checks": true,
+      "accepted": true,
+      "selected": "• Hydra is a popular open-source Python framework developed primarily by Meta AI research",
+      "reason": null
+    },
+    {
+      "case": "l37",
+      "question": "What does Recall@K measure for a recommender?",
+      "answer": "Of all relevant items, how many did we retrieve?",
+      "section_id": "recommender-systems#slide-39",
+      "passed_checks": true,
+      "accepted": true,
+      "selected": "Recall@K\nOf all relevant items, how many did we retrieve?",
+      "reason": null
+    },
+    {
+      "case": "l38",
+      "question": "What is the typical approach for offline evaluation of a recommender system?",
+      "answer": "Usually: Train on past and evaluate on later interactions",
+      "section_id": "recommender-systems#slide-38",
+      "passed_checks": true,
+      "accepted": true,
+      "selected": "Usually: Train on past and evaluate on later interactions",
+      "reason": null
+    },
+    {
+      "case": "l39",
+      "question": "What does SWE-bench Verified measure?",
+      "answer": "SWE-bench Verified fixing real GitHub issues in Python repositories",
+      "section_id": "agents-week-3#slide-25",
+      "passed_checks": true,
+      "accepted": true,
+      "selected": "SWE-bench Verified fixing real GitHub issues in Python repositories",
+      "reason": null
+    },
+    {
+      "case": "l40",
+      "question": "What types of fine-tuning exist?",
+      "answer": "1. Self-Supervised – e.g.: adding new documents 2. Supervised Learning – e.g.: feed good examples of Q&A 3. Reinforcement Learning – e.g.: RLHF – how ChatGPT was trained!",
+      "section_id": "llms-3#slide-9",
+      "passed_checks": true,
+      "accepted": true,
+      "selected": "Self-Supervised – e.g.: adding new documents\nSupervised Learning – e.g.: feed good examples of Q&A\nReinforcement Learning – e.g.: RLHF – how ChatGPT was trained!",
+      "reason": null
+    },
+    {
+      "case": "l41",
+      "question": "What should an agent do with a long conversation history?",
+      "answer": "Compact long histories; keep decisions and open questions, drop raw results.",
+      "section_id": "agents-week-1#slide-40",
+      "passed_checks": true,
+      "accepted": true,
+      "selected": "Compact long histories; keep decisions and open questions, drop raw results.",
+      "reason": null
+    },
+    {
+      "case": "l42",
+      "question": "Which model is used for high accuracy relevance scoring in RAG?",
+      "answer": "The Cross-Encoder Retrieval Model",
+      "section_id": "llms-4#slide-10",
+      "passed_checks": false,
+      "accepted": false,
+      "selected": "[CLs] embedding → Linear layer → Score",
+      "reason": "the verifier chose a line outside the writer's quote"
+    },
+    {
+      "case": "l43",
+      "question": "When should I split work into several agents?",
+      "answer": "Split when sub-tasks are independent and can run in parallel",
+      "section_id": "agents-week-3#slide-5",
+      "passed_checks": true,
+      "accepted": true,
+      "selected": "sub-tasks are independent and can run in parallel",
+      "reason": null
+    },
+    {
+      "case": "l45",
+      "question": "What is a prompt framework?",
+      "answer": "Prompt framework = reusable structure • It makes sure every prompt includes the parts that matter, role, task, context, format, and constraints • Learn RTF first (it covers most cases) • Then add CO-STAR for tone-sensitive content and RICE when you need the model to match a style",
+      "section_id": "llms-2#slide-20",
+      "passed_checks": true,
+      "accepted": false,
+      "selected": "",
+      "reason": "the verifier copied no line from the slide"
+    },
+    {
+      "case": "l47",
+      "question": "What did computer vision models learn before CLIP?",
+      "answer": "Learned fixed visual categories no shared semantic space",
+      "section_id": "llms-5#slide-11",
+      "passed_checks": true,
+      "accepted": true,
+      "selected": "Learned fixed visual categories",
+      "reason": null
+    },
+    {
+      "case": "l48",
+      "question": "What are the rules of the MU puzzle?",
+      "answer": "So... can you produce MU from MI, following these rules?",
+      "section_id": "llms-6#slide-36",
+      "passed_checks": false,
+      "accepted": false,
+      "selected": "• RULE I: If you possess a string whose last letter is I, you can add on a U at the end.",
+      "reason": "the verifier chose a line outside the writer's quote"
+    },
+    {
+      "case": "l49",
+      "question": "Why use a REST API to serve a model?",
+      "answer": "√ Standard HTTP methods (POST, GET)",
+      "section_id": "mlops#slide-39",
+      "passed_checks": true,
+      "accepted": false,
+      "selected": "√ Language-agnostic (any client can use)\n√ Standard HTTP methods (POST, GET)\n√ Easy to scale horizontally\n√ Works with existing infrastructure",
+      "reason": "the verifier chose a line outside the writer's quote"
+    },
+    {
+      "case": "l49",
+      "question": "Why is language-agnostic a benefit of using REST APIs?",
+      "answer": "√ Language-agnostic (any client can use)",
+      "section_id": "mlops#slide-39",
+      "passed_checks": true,
+      "accepted": true,
+      "selected": "√ Language-agnostic (any client can use)",
+      "reason": null
+    },
+    {
+      "case": "l50",
+      "question": "What are the risks of popularity-based recommendation?",
+      "answer": "Limited set of same popular items keeps being recommended",
+      "section_id": "recommender-systems#slide-12",
+      "passed_checks": true,
+      "accepted": true,
+      "selected": "• Limited set of same popular items keeps being recommended",
+      "reason": null
+    },
+    {
+      "case": "l50",
+      "question": "What are the risks of popularity-based recommendation?",
+      "answer": "Risks: • Limited set of same popular items keeps being recommended • Your taste isn’t necessarily the same as the general public",
+      "section_id": "recommender-systems#slide-12",
+      "passed_checks": true,
+      "accepted": true,
+      "selected": "• Limited set of same popular items keeps being recommended",
+      "reason": null
+    }
+  ]
+}

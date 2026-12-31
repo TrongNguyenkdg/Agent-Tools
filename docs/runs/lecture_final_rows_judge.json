@@ -1,0 +1,855 @@
+{
+  "judge_model": "qwen3:8b",
+  "summary": {
+    "agent displayed": {
+      "attempts": 121,
+      "unusable": 0,
+      "answerable": 121,
+      "correct": 121
+    },
+    "agent verifier_rejected": {
+      "attempts": 20,
+      "unusable": 0,
+      "answerable": 17,
+      "correct": 17
+    },
+    "baseline displayed": {
+      "attempts": 130,
+      "unusable": 0,
+      "answerable": 130,
+      "correct": 126
+    }
+  },
+  "verdicts": [
+    {
+      "answer": "An open protocol that connects AI applications to tools, data and prompts through a standard client–server interface.",
+      "question": "What is the Model Context Protocol (MCP)?",
+      "section_id": "agents-week-2#slide-4",
+      "verdict": {
+        "answerable": true,
+        "correct": true,
+        "reason": "The slide directly defines MCP."
+      }
+    },
+    {
+      "answer": "An LLM that uses tools in a loop: it decides which action to take, sees the result, and decides again, until the task is done.",
+      "question": "What is an agent according to the working definition?",
+      "section_id": "agents-week-1#slide-4",
+      "verdict": {
+        "answerable": true,
+        "correct": true,
+        "reason": "The slide directly defines an agent as an LLM that uses tools in a loop."
+      }
+    },
+    {
+      "answer": "The model only proposes a tool call: a name and JSON arguments.",
+      "question": "What does the model propose in a tool call?",
+      "section_id": "agents-week-1#slide-7",
+      "verdict": {
+        "answerable": true,
+        "correct": true,
+        "reason": "The slide directly states what the model proposes in a tool call."
+      }
+    },
+    {
+      "answer": "Loops: the same tool call over and over",
+      "question": "What is a common failure in agent loops?",
+      "section_id": "agents-week-1#slide-9",
+      "verdict": {
+        "answerable": true,
+        "correct": true,
+        "reason": "The slide directly mentions loops as a failure mode."
+      }
+    },
+    {
+      "answer": "input LLM: outline check LLM: write output",
+      "question": "What is prompt chaining?",
+      "section_id": "agents-week-1#slide-12",
+      "verdict": {
+        "answerable": true,
+        "correct": true,
+        "reason": "The slide defines prompt chaining with the given answer."
+      }
+    },
+    {
+      "answer": "A name, a description and a JSON Schema for the arguments.",
+      "question": "What is required to describe a tool to the model?",
+      "section_id": "agents-week-1#slide-18",
+      "verdict": {
+        "answerable": true,
+        "correct": true,
+        "reason": "The slide directly states what is required to describe a tool."
+      }
+    },
+    {
+      "answer": "Client: one connection from the host to one server.",
+      "question": "What is the role of an MCP client?",
+      "section_id": "agents-week-2#slide-6",
+      "verdict": {
+        "answerable": true,
+        "correct": true,
+        "reason": "The slide defines the role of a client as one connection from the host to one server."
+      }
+    },
+    {
+      "answer": "The host starts the server as a subprocess and talks over stdin and stdout.",
+      "question": "How does the stdio transport work?",
+      "section_id": "agents-week-2#slide-9",
+      "verdict": {
+        "answerable": true,
+        "correct": true,
+        "reason": "The slide directly explains how stdio transport works."
+      }
+    },
+    {
+      "answer": "Least privilege: read-only tokens, scoped to what the task needs.",
+      "question": "What is least privilege for MCP tools?",
+      "section_id": "agents-week-2#slide-19",
+      "verdict": {
+        "answerable": true,
+        "correct": true,
+        "reason": "The slide directly addresses least privilege for MCP tools."
+      }
+    },
+    {
+      "answer": "Hierarchical separators (headings → paragraphs → sentences)",
+      "question": "How does structure-aware chunking split text?",
+      "section_id": "llms-3#slide-45",
+      "verdict": {
+        "answerable": true,
+        "correct": true,
+        "reason": "The slide explicitly states how structure-aware chunking splits text."
+      }
+    },
+    {
+      "answer": "Structure-aware: split on headings and sections, not every 500 characters",
+      "question": "How does structure-aware chunking split text?",
+      "section_id": "agents-week-2#slide-24",
+      "verdict": {
+        "answerable": true,
+        "correct": true,
+        "reason": "The slide directly answers the question with the provided answer."
+      }
+    },
+    {
+      "answer": "Exact words. Strong on codes, names, numbers and rare terms.",
+      "question": "What kinds of terms does BM25 handle well?",
+      "section_id": "agents-week-2#slide-25",
+      "verdict": {
+        "answerable": true,
+        "correct": true,
+        "reason": "The slide directly mentions BM25's strengths."
+      }
+    },
+    {
+      "answer": "Run both and fuse the rankings. Each covers the other's blind spot.",
+      "question": "How does hybrid search combine rankings?",
+      "section_id": "agents-week-2#slide-25",
+      "verdict": {
+        "answerable": true,
+        "correct": true,
+        "reason": "The slide directly addresses how hybrid search combines rankings."
+      }
+    },
+    {
+      "answer": "Combines ranks, not scores: no need to bring BM25 scores and cosine similarities to one scale.",
+      "question": "What does reciprocal rank fusion combine?",
+      "section_id": "agents-week-2#slide-26",
+      "verdict": {
+        "answerable": true,
+        "correct": true,
+        "reason": "The slide directly states what reciprocal rank fusion combines."
+      }
+    },
+    {
+      "answer": "A cross-encoder reads query and chunk together: slow, much more precise.",
+      "question": "How does a cross-encoder differ from a bi-encoder in terms of reading a query and chunk?",
+      "section_id": "agents-week-2#slide-27",
+      "verdict": {
+        "answerable": true,
+        "correct": true,
+        "reason": "The slide directly compares how cross-encoder and bi-encoder read query and chunk."
+      }
+    },
+    {
+      "answer": "A cross-encoder reads query and chunk together: slow, much more precise.",
+      "question": "How does a cross-encoder differ from a bi-encoder in terms of processing a query and chunk?",
+      "section_id": "agents-week-2#slide-27",
+      "verdict": {
+        "answerable": true,
+        "correct": true,
+        "reason": "The slide directly compares cross-encoder and bi-encoder processing."
+      }
+    },
+    {
+      "answer": "The experts can only read. The only tool with a side effect sits with the supervisor, behind approval.",
+      "question": "What is the role of the supervisor in relation to the experts?",
+      "section_id": "agents-week-3#slide-7",
+      "verdict": {
+        "answerable": true,
+        "correct": true,
+        "reason": "The slide directly states the supervisor's role regarding the experts."
+      }
+    },
+    {
+      "answer": "Human Labels a sample, calibrates the judge, reviews hard cases. The ground truth, expensive.",
+      "question": "What role do humans play in evaluating a model judge?",
+      "section_id": "agents-week-3#slide-21",
+      "verdict": {
+        "answerable": true,
+        "correct": true,
+        "reason": "The slide directly mentions the role of humans in evaluating a model judge."
+      }
+    },
+    {
+      "answer": "pass@k: at least one of the k runs succeeds. Can the agent do it?",
+      "question": "What does pass@k measure?",
+      "section_id": "agents-week-3#slide-24",
+      "verdict": {
+        "answerable": true,
+        "correct": true,
+        "reason": "The slide directly defines pass@k."
+      }
+    },
+    {
+      "answer": "pass^k: all k runs succeed. Can we rely on it?",
+      "question": "What does pass^k measure?",
+      "section_id": "agents-week-3#slide-24",
+      "verdict": {
+        "answerable": true,
+        "correct": true,
+        "reason": "The slide directly defines pass^k as all k runs succeeding and mentions reliability."
+      }
+    },
+    {
+      "answer": "A trace is the story of one run",
+      "question": "What is a trace in the context of multi-agent systems?",
+      "section_id": "agents-week-3#slide-28",
+      "verdict": {
+        "answerable": true,
+        "correct": true,
+        "reason": "The slide directly defines a trace as the story of one run."
+      }
+    },
+    {
+      "answer": "Input that changes what the model does in a way its developer did not intend. Direct: typed by the user. Indirect: hidden in content the agent reads: a web page, an e-mail, a document, a tool result, a tool description.",
+      "question": "What is prompt injection?",
+      "section_id": "agents-week-3#slide-33",
+      "verdict": {
+        "answerable": true,
+        "correct": true,
+        "reason": "The slide defines prompt injection exactly as the answer states."
+      }
+    },
+    {
+      "answer": "An open protocol that connects AI applications to tools, data and prompts through a standard client–server interface.",
+      "question": "What is Model Context Protocol (MCP)?",
+      "section_id": "agents-week-2#slide-4",
+      "verdict": {
+        "answerable": true,
+        "correct": true,
+        "reason": "The slide directly defines MCP."
+      }
+    },
+    {
+      "answer": "Relationship between X and y changes",
+      "question": "What is concept drift in the context of machine learning?",
+      "section_id": "mlops#slide-64",
+      "verdict": {
+        "answerable": true,
+        "correct": true,
+        "reason": "The slide defines concept drift as the relationship between X and y changes."
+      }
+    },
+    {
+      "answer": "Stores lightweight pointers in Git",
+      "question": "What does DVC store in Git?",
+      "section_id": "mlops#slide-27",
+      "verdict": {
+        "answerable": true,
+        "correct": true,
+        "reason": "The slide directly states what DVC stores in Git."
+      }
+    },
+    {
+      "answer": "Prompt Engineering is “the means by which LLMs are programmed with prompts.” [1]",
+      "question": "What is the definition of prompt engineering according to the slide?",
+      "section_id": "llms-2#slide-4",
+      "verdict": {
+        "answerable": true,
+        "correct": true,
+        "reason": "The slide provides the definition of prompt engineering and the answer matches it."
+      }
+    },
+    {
+      "answer": "Cold start\nNew user: no history. New item: no interactions.",
+      "question": "What is the cold start problem in recommender systems?",
+      "section_id": "recommender-systems#slide-45",
+      "verdict": {
+        "answerable": true,
+        "correct": true,
+        "reason": "The slide directly defines the cold start problem."
+      }
+    },
+    {
+      "answer": "Multiple ways to recommend: Collaborative filtering",
+      "question": "What is collaborative filtering?",
+      "section_id": "recommender-systems#slide-30",
+      "verdict": {
+        "answerable": true,
+        "correct": true,
+        "reason": "The slide defines collaborative filtering as 'Multiple ways to recommend: Collaborative filtering'"
+      }
+    },
+    {
+      "answer": "Precision@K ignores order inside the top K",
+      "question": "What does Precision@K ignore?",
+      "section_id": "recommender-systems#slide-40",
+      "verdict": {
+        "answerable": true,
+        "correct": true,
+        "reason": "The slide directly states that Precision@K ignores order inside the top K."
+      }
+    },
+    {
+      "answer": "Take the retrieved passages and put them into the LLM's context along with the user's question.",
+      "question": "What step in RAG involves incorporating retrieved passages into the LLM's context?",
+      "section_id": "llms-3#slide-15",
+      "verdict": {
+        "answerable": true,
+        "correct": true,
+        "reason": "The slide explicitly describes the step of incorporating retrieved passages into the LLM's context."
+      }
+    },
+    {
+      "answer": "Take the retrieved passages and put them into the LLM's context along with the user's question.",
+      "question": "What step in RAG involves adding retrieved passages to the LLM's context?",
+      "section_id": "llms-3#slide-15",
+      "verdict": {
+        "answerable": true,
+        "correct": true,
+        "reason": "The slide explicitly describes the step of adding retrieved passages to the LLM's context."
+      }
+    },
+    {
+      "answer": "similarity: pull matching pairs together, push others apart",
+      "question": "How does CLIP learn from images and text?",
+      "section_id": "llms-5#slide-12",
+      "verdict": {
+        "answerable": true,
+        "correct": true,
+        "reason": "The slide explains CLIP uses similarity to pull matching pairs together and push others apart."
+      }
+    },
+    {
+      "answer": "Needs a stop rule: a score threshold, a maximum number of rounds, or both.",
+      "question": "When should an evaluator-optimiser loop stop?",
+      "section_id": "agents-week-1#slide-14",
+      "verdict": {
+        "answerable": true,
+        "correct": true,
+        "reason": "The slide directly addresses the stopping criteria for the evaluator-optimiser loop."
+      }
+    },
+    {
+      "answer": "Test it before an agent touches it\nStarts the MCP Inspector in your browser: list tools, call them with your own arguments, read resources, try prompts.",
+      "question": "What is the first step to test an MCP server?",
+      "section_id": "agents-week-2#slide-13",
+      "verdict": {
+        "answerable": true,
+        "correct": true,
+        "reason": "The slide directly states the first step as testing before an agent touches it."
+      }
+    },
+    {
+      "answer": "The full eval set, k runs, the production model. Log the scores to MLflow and compare with the previous version.",
+      "question": "What should be done before a release in terms of evaluations?",
+      "section_id": "agents-week-3#slide-26",
+      "verdict": {
+        "answerable": true,
+        "correct": true,
+        "reason": "The slide directly addresses the question about evaluations before a release."
+      }
+    },
+    {
+      "answer": "prefers longer answers",
+      "question": "What bias does an LLM judge have regarding answer length?",
+      "section_id": "agents-week-3#slide-22",
+      "verdict": {
+        "answerable": true,
+        "correct": true,
+        "reason": "The slide explicitly states 'prefers longer answers'"
+      }
+    },
+    {
+      "answer": "• Hydra is a popular open-source Python framework developed primarily by Meta AI research",
+      "question": "What is Hydra?",
+      "section_id": "mlops#slide-9",
+      "verdict": {
+        "answerable": true,
+        "correct": true,
+        "reason": "The slide directly defines Hydra."
+      }
+    },
+    {
+      "answer": "Of all relevant items, how many did we retrieve?",
+      "question": "What does Recall@K measure in a recommender system?",
+      "section_id": "recommender-systems#slide-39",
+      "verdict": {
+        "answerable": true,
+        "correct": true,
+        "reason": "The slide defines Recall@K as 'Of all relevant items, how many did we retrieve?'"
+      }
+    },
+    {
+      "answer": "Of all relevant items, how many did we retrieve?",
+      "question": "What does Recall@K measure for a recommender?",
+      "section_id": "recommender-systems#slide-39",
+      "verdict": {
+        "answerable": true,
+        "correct": true,
+        "reason": "The slide defines Recall@K as 'Of all relevant items, how many did we retrieve?' which matches the answer."
+      }
+    },
+    {
+      "answer": "Offline evaluation\n• Historical data\n• Similar to conventional ML evaluation\n• Train/test split\nUsually: Train on past and evaluate on later interactions",
+      "question": "What is the process of offline evaluation in recommender systems?",
+      "section_id": "recommender-systems#slide-38",
+      "verdict": {
+        "answerable": true,
+        "correct": true,
+        "reason": "The slide provides the necessary information to answer the question."
+      }
+    },
+    {
+      "answer": "SWE-bench Verified fixing real GitHub issues in Python repositories",
+      "question": "What does SWE-bench Verified measure?",
+      "section_id": "agents-week-3#slide-25",
+      "verdict": {
+        "answerable": true,
+        "correct": true,
+        "reason": "The slide directly states what SWE-bench Verified measures."
+      }
+    },
+    {
+      "answer": "3 Types\n1. Self-Supervised – e.g.: adding new documents\n2. Supervised Learning – e.g.: feed good examples of Q&A\n3. Reinforcement Learning – e.g.: RLHF – how ChatGPT was trained!",
+      "question": "What are the three types of fine-tuning?",
+      "section_id": "llms-3#slide-9",
+      "verdict": {
+        "answerable": true,
+        "correct": true,
+        "reason": "The slide lists the three types of fine-tuning exactly as the answer provides."
+      }
+    },
+    {
+      "answer": "Compact long histories; keep decisions and open questions, drop raw results.",
+      "question": "What should an agent do with a long conversation history?",
+      "section_id": "agents-week-1#slide-40",
+      "verdict": {
+        "answerable": true,
+        "correct": true,
+        "reason": "The slide directly addresses compacting long histories."
+      }
+    },
+    {
+      "answer": "• Encoder • Dense Vector • Semantic Similarity • Bi-Encoder • Cross-Encoder • Approach 1 — Bi-Encoder only (Single Stage) • Approach 2 — Bi-Encoder (Stage 1) + Cross-Encoder (Stage 2) — Two stage",
+      "question": "What is the recall ceiling in RAG?",
+      "section_id": "llms-4#slide-8",
+      "verdict": {
+        "answerable": false,
+        "correct": false,
+        "reason": "The slide lists components and approaches of RAG but does not explain the recall ceiling."
+      }
+    },
+    {
+      "answer": "Split into several agents only when sub-tasks are independent; it costs many times the tokens.",
+      "question": "When should I split work into several agents?",
+      "section_id": "agents-week-3#slide-45",
+      "verdict": {
+        "answerable": true,
+        "correct": true,
+        "reason": "The slide directly addresses when to split work into agents."
+      }
+    },
+    {
+      "answer": "OWASP stands for the Open Worldwide Application Security Project (originally the Open Web Application Security Project), a nonprofit organization and global community that publishes free, open-source tools, standards, and guides to help people build and maintain secure software.",
+      "question": "What is OWASP?",
+      "section_id": "agents-week-3-extra#slide-16",
+      "verdict": {
+        "answerable": true,
+        "correct": true,
+        "reason": "The slide directly defines OWASP and matches the answer."
+      }
+    },
+    {
+      "answer": "Prompt framework = reusable structure • It makes sure every prompt includes the parts that matter, role, task, context, format, and constraints • Learn RTF first (it covers most cases) • Then add CO-STAR for tone-sensitive content and RICE when you need the model to match a style",
+      "question": "What is a prompt framework?",
+      "section_id": "llms-2#slide-20",
+      "verdict": {
+        "answerable": true,
+        "correct": true,
+        "reason": "The slide directly defines a prompt framework and matches the answer."
+      }
+    },
+    {
+      "answer": "Learned fixed visual categories no shared semantic space",
+      "question": "What did computer vision models learn before CLIP?",
+      "section_id": "llms-5#slide-11",
+      "verdict": {
+        "answerable": true,
+        "correct": true,
+        "reason": "The slide states that computer vision models learned fixed visual categories with no shared semantic space before CLIP."
+      }
+    },
+    {
+      "answer": "This is called \"The Requirement of Formality\".",
+      "question": "What is the requirement of formality in the MU puzzle?",
+      "section_id": "llms-6#slide-32",
+      "verdict": {
+        "answerable": true,
+        "correct": true,
+        "reason": "The slide directly defines the requirement of formality."
+      }
+    },
+    {
+      "answer": "√ Language-agnostic (any client can use)\n√ Standard HTTP methods (POST, GET)\n√ Easy to scale horizontally\n√ Works with existing infrastructure",
+      "question": "What are the advantages of using a REST API to serve a model?",
+      "section_id": "mlops#slide-39",
+      "verdict": {
+        "answerable": true,
+        "correct": true,
+        "reason": "The slide lists the advantages of using a REST API."
+      }
+    },
+    {
+      "answer": "Risks: • Limited set of same popular items keeps being recommended • Your taste isn’t necessarily the same as the general public",
+      "question": "What are the risks of popularity-based recommendation systems?",
+      "section_id": "recommender-systems#slide-12",
+      "verdict": {
+        "answerable": true,
+        "correct": true,
+        "reason": "The slide lists the risks of popularity-based recommendations."
+      }
+    },
+    {
+      "answer": "An open protocol that connects AI applications to tools, data and prompts through a standard client–server interface. \"USB-C for AI applications.\"",
+      "question": "What is the purpose of the Model Context Protocol (MCP)?",
+      "section_id": "agents-week-2#slide-4",
+      "verdict": {
+        "answerable": true,
+        "correct": true,
+        "reason": "The slide directly defines MCP and its purpose."
+      }
+    },
+    {
+      "answer": "Errors compound. If each step is right 95% of the time: Ten steps, and 4 out of 10 runs go wrong somewhere.",
+      "question": "What is a common failure in agent loops?",
+      "section_id": "agents-week-1#slide-9",
+      "verdict": {
+        "answerable": true,
+        "correct": false,
+        "reason": "The slide mentions loops as a failure mode but does not specifically state that errors compound as the common failure in loops."
+      }
+    },
+    {
+      "answer": "Chaining: e.g. outline, check the outline in code, then write. Trades latency for accuracy per step.",
+      "question": "How does prompt chaining work?",
+      "section_id": "agents-week-1#slide-12",
+      "verdict": {
+        "answerable": true,
+        "correct": true,
+        "reason": "The slide directly explains how prompt chaining works."
+      }
+    },
+    {
+      "answer": "A name, a description and a JSON Schema for the arguments.",
+      "question": "What describes a tool to the model?",
+      "section_id": "agents-week-1#slide-18",
+      "verdict": {
+        "answerable": true,
+        "correct": true,
+        "reason": "The slide directly states what describes a tool to the model."
+      }
+    },
+    {
+      "answer": "A client: your agent discovers its tools",
+      "question": "What is the role of an MCP client?",
+      "section_id": "agents-week-2#slide-14",
+      "verdict": {
+        "answerable": true,
+        "correct": true,
+        "reason": "The slide directly states the role of an MCP client."
+      }
+    },
+    {
+      "answer": "Combines ranks, not scores: no need to bring BM25 scores and cosine similarities to one scale.",
+      "question": "How does hybrid search combine rankings?",
+      "section_id": "agents-week-2#slide-26",
+      "verdict": {
+        "answerable": true,
+        "correct": true,
+        "reason": "The slide directly addresses how hybrid search combines rankings."
+      }
+    },
+    {
+      "answer": "Each expert has its own prompt, tools and context; the supervisor sees only its short answer.",
+      "question": "What does a supervisor agent do in a multi-agent system?",
+      "section_id": "agents-week-3#slide-7",
+      "verdict": {
+        "answerable": true,
+        "correct": true,
+        "reason": "The slide directly states what the supervisor agent does."
+      }
+    },
+    {
+      "answer": "The ground truth, expensive.",
+      "question": "What role do humans play in evaluating a model judge?",
+      "section_id": "agents-week-3#slide-21",
+      "verdict": {
+        "answerable": true,
+        "correct": true,
+        "reason": "The slide states humans are the ground truth and mentions they are expensive."
+      }
+    },
+    {
+      "answer": "Can we rely on it?",
+      "question": "What does pass^k measure?",
+      "section_id": "agents-week-3#slide-24",
+      "verdict": {
+        "answerable": true,
+        "correct": true,
+        "reason": "The slide defines pass^k as all k runs succeeding and asks if we can rely on it."
+      }
+    },
+    {
+      "answer": "Spans for every model call, tool call, retrieval and hand-off, with inputs, outputs, tokens and time.",
+      "question": "What does a trace represent in the context of agent operations?",
+      "section_id": "agents-week-3#slide-28",
+      "verdict": {
+        "answerable": true,
+        "correct": true,
+        "reason": "The slide defines a trace as the story of one run and describes what a trace includes."
+      }
+    },
+    {
+      "answer": "Spans for every model call, tool call, retrieval and hand-off, with inputs, outputs, tokens and time.",
+      "question": "What does a trace represent in the context of agent runs?",
+      "section_id": "agents-week-3#slide-28",
+      "verdict": {
+        "answerable": true,
+        "correct": true,
+        "reason": "The slide defines a trace as the story of one run and describes what a trace includes."
+      }
+    },
+    {
+      "answer": "Input that changes what the model does in a way its developer did not intend.",
+      "question": "What is prompt injection?",
+      "section_id": "agents-week-3#slide-33",
+      "verdict": {
+        "answerable": true,
+        "correct": true,
+        "reason": "The slide defines prompt injection exactly as the answer states."
+      }
+    },
+    {
+      "answer": "Hybrid search: sparse plus dense",
+      "question": "What is hybrid search and how does it combine different search methods?",
+      "section_id": "agents-week-2#slide-25",
+      "verdict": {
+        "answerable": true,
+        "correct": true,
+        "reason": "The slide defines hybrid search as sparse plus dense and explains how they combine by covering each other's blind spots."
+      }
+    },
+    {
+      "answer": "Model Context Protocol (MCP) An open protocol that connects AI applications to tools, data and prompts through a standard client–server interface. \"USB-C for AI applications.\"",
+      "question": "What is the Model Context Protocol (MCP)?",
+      "section_id": "agents-week-2#slide-4",
+      "verdict": {
+        "answerable": true,
+        "correct": true,
+        "reason": "The slide directly defines MCP as described in the answer."
+      }
+    },
+    {
+      "answer": "Relationship between X and y changes",
+      "question": "What is concept drift?",
+      "section_id": "mlops#slide-64",
+      "verdict": {
+        "answerable": true,
+        "correct": true,
+        "reason": "The slide defines concept drift as the relationship between X and y changes."
+      }
+    },
+    {
+      "answer": "New user: no history. New item: no interactions.",
+      "question": "What is the cold start problem in recommender systems?",
+      "section_id": "recommender-systems#slide-45",
+      "verdict": {
+        "answerable": true,
+        "correct": true,
+        "reason": "The slide directly defines the cold start problem."
+      }
+    },
+    {
+      "answer": "Item-Based Collaborative Filtering: Find items treated like Barbie",
+      "question": "What is item-based collaborative filtering?",
+      "section_id": "recommender-systems#slide-30",
+      "verdict": {
+        "answerable": true,
+        "correct": true,
+        "reason": "The slide directly defines item-based collaborative filtering as finding items treated like Barbie."
+      }
+    },
+    {
+      "answer": "Take the retrieved passages and put them into the LLM's context along with the user's question.",
+      "question": "How does RAG use retrieved passages?",
+      "section_id": "llms-3#slide-15",
+      "verdict": {
+        "answerable": true,
+        "correct": true,
+        "reason": "The slide explicitly states how retrieved passages are used in RAG."
+      }
+    },
+    {
+      "answer": "Trained on 400M image–text pairs from the web · zero-shot: classify by prompting with text",
+      "question": "How does CLIP learn from images and text?",
+      "section_id": "llms-5#slide-12",
+      "verdict": {
+        "answerable": true,
+        "correct": true,
+        "reason": "The slide explains CLIP is trained on 400M image-text pairs and uses zero-shot classification."
+      }
+    },
+    {
+      "answer": "Parallelisation: subtasks known in advance, or the same task several times to vote.",
+      "question": "When is parallelisation useful in an LLM workflow?",
+      "section_id": "agents-week-1#slide-13",
+      "verdict": {
+        "answerable": true,
+        "correct": true,
+        "reason": "The slide directly addresses when parallelisation is useful."
+      }
+    },
+    {
+      "answer": "Starts the MCP Inspector in your browser: list tools, call them with your own arguments, read resources, try prompts.",
+      "question": "How can I test an MCP server?",
+      "section_id": "agents-week-2#slide-13",
+      "verdict": {
+        "answerable": true,
+        "correct": true,
+        "reason": "The slide provides instructions on testing an MCP server via the MCP Inspector."
+      }
+    },
+    {
+      "answer": "The full eval set, k runs, the production model. Log the scores to MLflow and compare with the previous version.",
+      "question": "Which evals should run before a release?",
+      "section_id": "agents-week-3#slide-26",
+      "verdict": {
+        "answerable": true,
+        "correct": true,
+        "reason": "The slide directly addresses the question about evals before a release."
+      }
+    },
+    {
+      "answer": "Hydra is a popular open-source Python framework developed primarily by Meta AI research",
+      "question": "What is Hydra?",
+      "section_id": "mlops#slide-9",
+      "verdict": {
+        "answerable": true,
+        "correct": true,
+        "reason": "The slide directly defines Hydra."
+      }
+    },
+    {
+      "answer": "Usually: Train on past and evaluate on later interactions",
+      "question": "What is the typical approach for offline evaluation of a recommender system?",
+      "section_id": "recommender-systems#slide-38",
+      "verdict": {
+        "answerable": true,
+        "correct": true,
+        "reason": "The slide directly addresses the question with the provided answer."
+      }
+    },
+    {
+      "answer": "1. Self-Supervised – e.g.: adding new documents 2. Supervised Learning – e.g.: feed good examples of Q&A 3. Reinforcement Learning – e.g.: RLHF – how ChatGPT was trained!",
+      "question": "What types of fine-tuning exist?",
+      "section_id": "llms-3#slide-9",
+      "verdict": {
+        "answerable": true,
+        "correct": true,
+        "reason": "The slide lists the three types of fine-tuning exactly as the answer provides."
+      }
+    },
+    {
+      "answer": "The Cross-Encoder Retrieval Model",
+      "question": "Which model is used for high accuracy relevance scoring in RAG?",
+      "section_id": "llms-4#slide-10",
+      "verdict": {
+        "answerable": true,
+        "correct": true,
+        "reason": "The slide explicitly mentions the Cross-Encoder Retrieval Model is used for high accuracy relevance scoring."
+      }
+    },
+    {
+      "answer": "Split when sub-tasks are independent and can run in parallel",
+      "question": "When should I split work into several agents?",
+      "section_id": "agents-week-3#slide-5",
+      "verdict": {
+        "answerable": true,
+        "correct": true,
+        "reason": "The slide directly addresses the question by listing when to split work into agents."
+      }
+    },
+    {
+      "answer": "So... can you produce MU from MI, following these rules?",
+      "question": "What are the rules of the MU puzzle?",
+      "section_id": "llms-6#slide-36",
+      "verdict": {
+        "answerable": true,
+        "correct": false,
+        "reason": "The slide contains the rules of the MU puzzle but the answer does not directly state them."
+      }
+    },
+    {
+      "answer": "√ Standard HTTP methods (POST, GET)",
+      "question": "Why use a REST API to serve a model?",
+      "section_id": "mlops#slide-39",
+      "verdict": {
+        "answerable": true,
+        "correct": true,
+        "reason": "The slide lists standard HTTP methods as a reason to use REST APIs."
+      }
+    },
+    {
+      "answer": "√ Language-agnostic (any client can use)",
+      "question": "Why is language-agnostic a benefit of using REST APIs?",
+      "section_id": "mlops#slide-39",
+      "verdict": {
+        "answerable": true,
+        "correct": true,
+        "reason": "The slide lists language-agnostic as a benefit of REST APIs."
+      }
+    },
+    {
+      "answer": "Limited set of same popular items keeps being recommended",
+      "question": "What are the risks of popularity-based recommendation?",
+      "section_id": "recommender-systems#slide-12",
+      "verdict": {
+        "answerable": true,
+        "correct": true,
+        "reason": "The slide explicitly lists the risks of popularity-based recommendations."
+      }
+    },
+    {
+      "answer": "Risks: • Limited set of same popular items keeps being recommended • Your taste isn’t necessarily the same as the general public",
+      "question": "What are the risks of popularity-based recommendation?",
+      "section_id": "recommender-systems#slide-12",
+      "verdict": {
+        "answerable": true,
+        "correct": true,
+        "reason": "The slide lists the risks of popularity-based recommendations."
+      }
+    }
+  ]
+}

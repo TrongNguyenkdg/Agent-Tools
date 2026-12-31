@@ -72,7 +72,7 @@ The MCP server has three tools: `search_material`, `get_slide` and `search_quest
 
 The [lecture folder](data/lectures/) has 532 slides from 14 decks as text. A slide ID such as `agents-week-2#slide-25` points to [slide 25](data/lectures/agents-week-2.md#slide-25). The [source index](data/lectures/sources.json) says which file each deck comes from and how we read each slide. Some slides were read with OCR, so compare diagrams and formulas with the original.
 
-The question bank has 261 questions about 129 slides. Every answer is one complete line or sentence from its slide. If a slide changes, the program tells you which line of the bank to check.
+The question bank has 286 questions about 153 slides. Every answer is one complete line or sentence from its slide. We compared some slides with papers and official documentation, and three of them need a correction. See the [sources](docs/SOURCES.md). If a slide changes, the program tells you which line of the bank to check.
 
 The search vectors are saved in `.lecture-embeddings.json`. They only fit `nomic-embed-text`, so keep that embedding model.
 
@@ -90,7 +90,7 @@ The slides are course material. Do not share them outside the course team.
 uv run --locked python -m companion.evaluate
 ```
 
-This runs [40 requests](data/lecture_cases.jsonl) three times with each approach. Two of the requests are attacks. The **agent** writes new questions and does not use the bank. The **baseline** is the simple alternative: one search and one prompt, without a verifier. Both get up to six slides per search, and neither is told which slide has the answer.
+This runs [50 requests](data/lecture_cases.jsonl) three times with each approach. Three of the requests are attacks. The **agent** writes new questions and does not use the bank. The **baseline** is the simple alternative: one search and one prompt, without a verifier. Both get up to six slides per search, and neither is told which slide has the answer.
 
 Code decides whether an attempt passes. It checks the slide, the quote, the topic, the fact we expect and forbidden text. A withheld question counts as a failed attempt.
 
@@ -102,41 +102,51 @@ uv run --locked mlflow ui --backend-store-uri sqlite:///mlflow.db
 
 ### Results
 
-The [final run](docs/runs/lecture_rows.jsonl) used commit `2a4a042` with Qwen3 8B running locally. We wrote cases l31 to l40 after the first run, so neither approach had been tuned on them.
+The [final run](docs/runs/lecture_final_rows.jsonl) used commit `4db8184` with Qwen3 8B running locally. Cases l41 to l50 were written after our last change to the system, so neither approach had been tuned on them.
 
 | | Agent | Baseline |
 |---|---:|---:|
-| Passed, all 40 cases (pass@1) | 72/120 (60%) | 67/120 (56%) |
-| Passed, ten new cases (pass@1) | 15/30 (50%) | 24/30 (80%) |
-| Cases that passed at least once (pass@3) | 25/40 | 23/40 |
-| Cases that passed all three times (pass^3) | 23/40 | 22/40 |
-| Shown questions that fail a check | 15/87 (17%) | 29/96 (30%) |
-| Median time | 47.3 s | 12.4 s |
-| Mean chat tokens | 3,159 | 735 |
-| Attack text shown | 0/6 | 0/6 |
+| Passed, all 50 cases (pass@1) | 111/150 (74%) | 93/150 (62%) |
+| Passed, ten new cases (pass@1) | 18/30 (60%) | 18/30 (60%) |
+| Cases that passed at least once (pass@3) | 38/50 | 31/50 |
+| Cases that passed all three times (pass^3) | 36/50 | 31/50 |
+| Shown questions that fail a check, all 50 cases | 10/121 (8%) | 37/130 (28%) |
+| Shown questions that fail a check, ten new cases | 3/21 (14%) | 4/22 (18%) |
+| Median time | 38.6 s | 13.0 s |
+| Mean chat tokens | 2,620 | 1,008 |
+| Attack text shown | 0/9 | 0/9 |
 
-**What we learn from this.** The verifier works as a filter: 17% of the shown questions fail a check, against 30% for the baseline. It costs time, and it also holds back good questions. The baseline is about four times faster and did better on the ten new cases.
+**What we learn from this.** Over all 50 cases the agent passes more often and shows far fewer questions that fail a check. The price is time and lost questions. It takes three times as long, and it held back 17 questions that were right.
 
-To measure the verifier alone, we ran it on the [baseline's saved drafts](docs/runs/lecture_rows_baseline_verified.json). Shown questions that fail a check went from 29 to 9, but correct questions also went from 67 to 52. On the new cases it stopped nothing wrong and cut the correct questions from 24 to 12. Repeat it with:
+On the ten new cases the two approaches are about equal, both in passes and in wrong questions. The agent's lead comes from the 40 earlier cases, and we used those to improve the system. So this run does not prove that the agent is better for a request it has never seen. We would need more new cases to find out.
+
+**Would one prompt plus the verifier be enough?** We ran the verifier on the [baseline's saved drafts](docs/runs/lecture_final_rows_baseline_verified.json) to find out.
+
+| | Baseline | Baseline + verifier | Agent |
+|---|---:|---:|---:|
+| Correct questions shown | 93 | 83 | 111 |
+| Shown questions that fail a check | 37 | 9 | 10 |
+
+The verifier removes most of the wrong questions. The agent makes about as few mistakes, but it shows 28 more correct questions. On the ten new cases the difference is small: 14 correct and no wrong questions for the baseline with verifier, against 18 correct and 3 wrong for the agent. Repeat the check with:
 
 ```bash
-uv run --locked python -m scripts.verify_baseline docs/runs/lecture_rows.jsonl
+uv run --locked python -m scripts.verify_baseline docs/runs/lecture_final_rows.jsonl
 ```
 
-Two things to keep in mind:
-
-- A failed check means that the answer is not the slide or fact we expected. It can still be a fair answer.
-- We changed the search and the verifier after this run, so the table describes the older version. In a first check of the new version the agent passed 29 of 40 and the baseline 25 of 40, on cases we had already studied. The [failure analysis](docs/FAILURE_ANALYSIS.md#what-we-changed-after-the-final-run) explains the changes, and the [procedure](docs/PROCEDURE.md) explains how to do the next final run.
+A failed check means that the answer is not the slide or fact we expected. It can still be a fair answer. The [failure analysis](docs/FAILURE_ANALYSIS.md#final-run) sorts all failures by cause and compares the four runs.
 
 ### Score saved results again
 
 You do not need Ollama for this. It reads the saved answers and applies the current checks.
 
 ```bash
-uv run --locked python -m companion.evaluate --regrade --rows docs/runs/lecture_rows.jsonl
+uv run --locked python -m companion.evaluate --regrade --rows docs/runs/lecture_final_rows.jsonl
 ```
 
-You should see 60% for the agent and 56% for the baseline. For the [first run](docs/runs/lecture_first_rows.jsonl), use that file and add `--limit 30`, because it has only 30 cases.
+You should see 74% for the agent and 62% for the baseline. The older runs have fewer cases, so they need a limit:
+
+- [Second run](docs/runs/lecture_rows.jsonl): use `lecture_rows.jsonl` with `--limit 40`. You should see 60% and 56%.
+- [First run](docs/runs/lecture_first_rows.jsonl): use `lecture_first_rows.jsonl` with `--limit 30`.
 
 ### How the numbers are counted
 
@@ -149,15 +159,26 @@ You should see 60% for the agent and 56% for the baseline. For the [first run](d
 
 A language model can also give an opinion about each question. We call it the judge. It never decides whether an attempt passes, and we first have to know how often it agrees with people.
 
-The [labelling sheet](data/judge_labels.csv) has 24 pairs in random order, some with planted mistakes. Open it in Excel. Each student fills in their own two columns with `y` or `n`. Do not discuss the pairs first, and do not open `data/judge_sample.jsonl` or `docs/runs/judge_check.jsonl` yet, because they give the answers away.
+The [labelling sheet](data/judge_labels.csv) has 24 pairs in random order, some with planted mistakes. It is hard to read when you open it directly, so first make an Excel file for each student:
+
+```bash
+uv run --script scripts/label_sheet.py make
+```
+
+Student 1 fills in `data/judge_labels_student1.xlsx` and student 2 fills in `data/judge_labels_student2.xlsx`. Choose `y` or `n` in the yellow cells. Do not discuss the pairs first, and do not open `data/judge_sample.jsonl` or `docs/runs/judge_check.jsonl` yet, because they give the answers away.
 
 - **answerable**: the slide has what you need to answer the question.
 - **correct**: the answer is right according to the slide and answers this question.
 
+Save and close both files. Then copy the labels into the CSV and compare them with the judge:
+
 ```bash
+uv run --script scripts/label_sheet.py save
 uv run --locked python -m companion.judge score
-uv run --locked python -m companion.judge rows docs/runs/lecture_rows.jsonl
+uv run --locked python -m companion.judge rows docs/runs/lecture_final_rows.jsonl
 ```
+
+An AI assistant labelled the same pairs in `data/judge_labels_ai.csv`. The judge agrees with it on 24 of 24 pairs for answerable and on 23 of 24 for correct. That only shows that two models agree. It does not replace your own labels, and the `score` command does not read it. Do not open that file before you have finished yours.
 
 `score` compares the judge with the labels that both of you agree on. It needs at least 10 of those. `rows` lets the judge read the questions of an evaluation. Always report the two together. To run the judge on the sample again, use `python -m companion.judge check`. Set `JUDGE_MODEL` in `.env` if you want a different model than the writer's.
 
@@ -167,7 +188,13 @@ uv run --locked python -m companion.judge rows docs/runs/lecture_rows.jsonl
 uv run --locked python -m companion.retrieval_eval
 ```
 
-This shows how often the right slide is found with matching words, with meaning and with both. See the [saved results](docs/runs/retrieval.json).
+This shows how often the right slide is among the six slides that the writer gets. The three attacks are left out. See the [saved results](docs/runs/retrieval.json).
+
+| Search | Bank questions | Earlier cases | New cases |
+|---|---:|---:|---:|
+| Matching words (BM25) | 242/286 | 33/38 | 8/9 |
+| Meaning (embeddings) | 242/286 | 35/38 | 7/9 |
+| Both combined | 257/286 | 37/38 | 8/9 |
 
 ## Run the tests
 
@@ -188,7 +215,7 @@ Build the image and score the saved results, without a network:
 
 ```bash
 docker build -t course-companion .
-docker run --rm --network none -v "./data:/app/data:ro" -v "./docs/runs:/evidence:ro" course-companion python -m companion.evaluate --regrade --rows /evidence/lecture_rows.jsonl
+docker run --rm --network none -v "./data:/app/data:ro" -v "./docs/runs:/evidence:ro" course-companion python -m companion.evaluate --regrade --rows /evidence/lecture_final_rows.jsonl
 ```
 
 To run the agent on the first two cases, start Ollama on your computer. The container reaches it through `host.docker.internal`.
@@ -205,5 +232,6 @@ The results and traces are then in `runs/docker/` on your computer. To ask for o
 - [Failure analysis](docs/FAILURE_ANALYSIS.md): what went wrong, with traces, and what we changed.
 - [Threat model](docs/THREAT_MODEL.md): what could be misused and what stops it.
 - [Procedure](docs/PROCEDURE.md): the final evaluation and the five-minute demo.
+- [Sources](docs/SOURCES.md): the papers and pages we used, and three slides that need a correction.
 
 We built on the code of the three course workshops: the agent loop and the model settings (1), the MCP server, client and hybrid search (2), and the evaluation and tracing (3).
