@@ -1,0 +1,25 @@
+id;answerable;correct;reason
+j01;y;y;The slide says what an agent card contains and the answer quotes it.
+j02;y;n;The slide has a line about cost and latency. The answer is about quality.
+j03;y;y;The answer says that items are ranked by their score.
+j04;n;n;The slide lists course topics. It says nothing about control over a model in Ollama.
+j05;y;n;The slide says how retries differ. The answer is about returning errors.
+j06;n;n;The slide is about failing agents and never mentions elicitation.
+j07;y;y;Only the small bridge is trained, which is why it is cheap.
+j08;y;y;The slide asks for the compression ratio as an extra measurement.
+j09;n;n;The slide is about cost control. The question is about self-study.
+j10;y;n;The slide says that dense search is weak on exact identifiers. The answer is about hybrid search.
+j11;n;n;The slide is about scaling a service. It says nothing about human approval.
+j12;y;n;The answer gives the example for supervised fine-tuning, not for self-supervised.
+j13;y;n;The answer describes the item-based approach. The question asks for the user-based one.
+j14;y;n;The slide lists practical activities. The answer describes the Rinnegan Method.
+j15;n;n;The slide is about deployment patterns and never mentions BM25.
+j16;y;y;Retrieving information is step 1 on the slide.
+j17;y;y;Item 7 on the slide lists the security work.
+j18;y;n;The question asks for the first definition. The answer is the second one.
+j19;y;y;The answer is the question that the slide gives for context precision.
+j20;n;n;The slide is about the future of multimodal models, not about MCP servers.
+j21;n;n;The slide is about failing multi-agent systems, not about recommenders.
+j22;y;n;The slide names delegating routine tasks. The answer is about creating content.
+j23;n;n;The slide lists challenges of language models and never mentions agent cards.
+j24;y;y;The answer explains that new drafts are added and nothing is overwritten.

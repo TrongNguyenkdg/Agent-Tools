@@ -40,3 +40,7 @@ htmlcov/
 .DS_Store
 Thumbs.db
 ~$*.docx
+~$*.xlsx
+
+# Each student labels in their own Excel file. The labels are shared through data/judge_labels.csv.
+/data/judge_labels_student*.xlsx

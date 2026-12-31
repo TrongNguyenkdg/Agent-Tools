@@ -14,6 +14,7 @@ A study assistant for the DAI6 lectures. One agent writes a practice question fr
 - `uv run --python 3.12 --script scripts/import_slides.py ../slides` refreshes the lecture files when the sources change.
 - `uv run --locked python -m companion.agent` prompts for a topic, checks the bank and verifies against the slide.
 - `uv run --locked python -m companion.evaluate` compares the agent with the baseline, three attempts per case. The baseline searches once with the request.
+- `uv run --script scripts/label_sheet.py make` creates an Excel labelling file per student, and `save` copies their labels into the CSV.
 - `uv run --locked python -m companion.judge score` compares the judge with the hand labels.
 - `uv run --locked python -m companion.retrieval_eval` measures lecture search.
 - `uv sync --locked --all-groups` installs the dependencies from `uv.lock`.
