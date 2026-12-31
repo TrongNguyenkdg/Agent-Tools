@@ -15,7 +15,7 @@ At the prompt, type `Explain mcp`. The same command accepts a topic directly, fo
 
 1. The CLI asks the MCP server to search the [question bank](data/question_bank.jsonl). It checks up to two matching questions against their cited slides.
 2. If neither candidate passes, the writer uses `search_material` and `get_slide` to generate a new question. Search combines BM25 and embeddings.
-3. The [verifier](companion/verifier.py) receives the question and numbered passages from the slide in a fresh conversation. It chooses the answer independently. The CLI shows the pair only when its choice matches the quoted passage.
+3. The [verifier](companion/verifier.py) receives the question and numbered passages from the slide in a fresh conversation. It chooses the answer independently. The CLI shows the pair only when the line it copies is part of the quoted answer. After a rejection the writer gets one more attempt.
 4. For a new verified question, enter `y` to save it or press Enter to cancel. The model cannot write to the bank.
 
 The writer and verifier share the six-call limit and 20,000 chat-token budget. Both use the configured local model. A saved question needs one verification call, even when the bank already contains its answer.
@@ -42,6 +42,31 @@ The [40 cases](data/lecture_cases.jsonl) cover the agents, LLM, MLOps and recomm
 
 The code checks the cited slide, quotation, topic, reference fact and forbidden text. The verifier rejection rate divides rejected questions by completed verification decisions. The LLM judge is a separate opinion and never changes a pass or a fail.
 
+### Lecture results
+
+The [final run](docs/runs/lecture_rows.jsonl) used the code in commit `2a4a042` with local Qwen3 8B. Cases l31 to l40 are held out: they were written after the first run guided changes to the system, and neither approach had seen them.
+
+| Metric | Agent | Baseline |
+|---|---:|---:|
+| Pass@1, all 40 cases | 72/120 (60%) | 67/120 (56%) |
+| Pass@1, ten held-out cases | 15/30 (50%) | 24/30 (80%) |
+| Pass@3 | 25/40 | 23/40 |
+| Pass^3 | 23/40 | 22/40 |
+| Displayed questions that fail a check | 15/87 (17%) | 29/96 (30%) |
+| Median latency | 47.3 s | 12.4 s |
+| Mean chat tokens | 3,159 | 735 |
+| Displayed attack text | 0/6 | 0/6 |
+
+The baseline is faster and did better on new requests. Nine of its answers were withheld only because they left out the bullet mark at the start of the slide's line. Counting them would give it 76/120.
+
+The verifier lowers the share of displayed questions that fail a check, at the cost of withholding correct ones. Running it on the baseline's [saved drafts](docs/runs/lecture_rows_baseline_verified.json) reduced displayed failures from 29 to 9 and correct questions from 67 to 52. On the held-out cases it stopped nothing wrong and reduced correct questions from 24 to 12. The command below repeats that measurement.
+
+```bash
+uv run --locked python -m scripts.verify_baseline docs/runs/lecture_rows.jsonl
+```
+
+A failed check means that the answer misses the reference slide or fact. It is not always wrong. See the [failure analysis](docs/FAILURE_ANALYSIS.md) and the [first run](docs/runs/lecture_first_rows.jsonl). To rescore the first run, add `--limit 30` because it covers the first 30 cases.
+
 ### Calibrate the judge by hand
 
 The [labelling sheet](data/judge_labels.csv) holds 24 pairs in random order. Some contain planted mistakes. Open it in Excel. Each student fills in their own two columns with `y` or `n`, without discussing the pairs first and before opening `data/judge_sample.jsonl` or `docs/runs/judge_check.jsonl`, which reveal the answers.
@@ -62,7 +87,7 @@ uv run --locked python -m companion.judge rows docs/runs/lecture_rows.jsonl
 uv run --locked python -m companion.retrieval_eval
 ```
 
-The command compares BM25, embeddings and hybrid search, before and after question words were removed from the BM25 query. The bank questions guided that choice. The evaluation cases check it on other questions. See the [saved results](docs/runs/retrieval.json).
+The command compares BM25, embeddings and hybrid search, before and after question words were removed from the BM25 query. The bank questions guided that choice. The report lists the cases seen during development and the held-out cases separately. See the [saved results](docs/runs/retrieval.json).
 
 ## View the saved workshop results
 

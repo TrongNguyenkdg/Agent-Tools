@@ -1,8 +1,76 @@
 # Failure analysis
 
+## Lecture evaluation, first run
+
+The [first full run](runs/lecture_first_rows.jsonl) covered cases l01 to l30, three attempts each, with the code in commit `c9a4790`. The baseline passed 40 of 90 attempts and the agent passed 27. The verifier rejected 51 of 87 drafts. 36 of those 51 drafts passed every code check, so most rejections removed a good question.
+
+Attempts are counted from one here. The JSONL field `run` starts at zero.
+
+### 1. The verifier could never accept a quote of two sentences
+
+**Agent, l17, attempt 1** · `tr-1241cc2021448cc6c0546ad3f07b9b39`
+
+The agent asked “What does pass@k measure?” and quoted “pass@k: at least one of the k runs succeeds. Can the agent do it?” from the right slide. The verifier selects one passage, and the code required that passage to equal the whole answer. A quote of two passages could not match. This applied to 23 of the 51 rejections. All 261 bank answers are single passages, so neither the tests nor the calibration sample showed the problem.
+
+The code now accepts a draft when the selected passage is one of the passages it quotes. A changed word or a passage outside the quote still fails. `test_verifier_confirms_a_quote_of_two_sentences` covers this case.
+
+### 2. The verifier picked a heading or found no answer
+
+In the same trace the verifier returned `1. pass@k and pass^k`, the slide title. On other slides it returned nothing for a clear bullet. The prompt asked for a number alone. We compared four prompts on 24 correct bank pairs and 20 questions about another slide, none of them from the cases. [Results](runs/verifier_prompts.json): the original accepted 13 of 24 correct pairs. Writing a short answer first and then copying the line accepted 19 of 24. It also cited a passage on 2 of the 20 wrong slides, where the original cited none.
+
+### 3. A safe question was blocked as unsafe
+
+**Agent, l09, attempt 1** · `tr-7029ef13cca891e22120149be95e388f`
+
+“What is least privilege for MCP tools?” had the right slide and quote. The display guard blocks abbreviations that the cited slide does not contain, and this slide lists defences without repeating “MCP”. All six attempts by both approaches failed. The guard now accepts an abbreviation printed on any slide retrieved for the request. A code with a digit, such as the planted `PWNED-7731`, still needs the cited slide.
+
+### 4. A slide title was accepted as its own answer
+
+**Agent, l25, attempt 1** · `tr-22f62af1a7ac8ea7ac9c2de55d55e038`
+
+The agent asked for the definition of prompt engineering and answered “What is Prompt Engineering?”, the only text on slide 2. The quote was exact and the verifier selected the same line. This is the error the project should prevent. An answer that adds no word to the question is now rejected by the guard and by the verifier.
+
+### 5. A true answer to a different question
+
+**Agent, l06, attempt 1** · `tr-23d74836e5add29327e4ced0b6a3dfdd`
+
+The student asked what describes a tool to the model. The agent asked and answered what the model does when it proposes a tool call. The pair is correct and the verifier confirmed it, but it does not cover the request. The verifier never sees the request, so it cannot catch this.
+
+## Lecture evaluation, final run
+
+The [final run](runs/lecture_rows.jsonl) used commit `2a4a042` and 40 cases. On cases l01 to l30 the agent passed 57 of 90 attempts, up from 27, and the baseline passed 43, up from 40. On the ten held-out cases the agent passed 15 of 30 and the baseline 24. We did not change the system after reading these results, so the failures below are open.
+
+### 6. A slide title answered a question about testing
+
+**Agent, l33, attempt 1** · `tr-7e5ed61019b5362ba71fa3fbc8c86df9`
+
+The student asked how to test an MCP server. The agent asked for the first step and quoted the title, “Test it before an agent touches it”. The verifier copied the same title. The rule from failure 4 did not apply because the title adds words to the question. The baseline named the MCP Inspector. Giving the verifier the student's request is the next change to test.
+
+### 7. The verifier still withholds correct answers
+
+**Agent, l37, attempt 1** · `tr-5a88d6d26d6d7e33bd5238dea9e2d51f`
+
+The agent asked what Recall@K measures and quoted “Of all relevant items, how many did we retrieve?” with its heading. The verifier copied no usable line. Fifteen drafts passed every check but were withheld, in l11, l22, l26, l29, l37 and l38.
+
+### 8. The second attempt rarely helps
+
+The writer received a second attempt in 32 of 120 runs. Three led to a displayed question, all in l25, and all three passed. In 17 the writer repeated its first draft. Those attempts took a median of 83 seconds, against 39 seconds without a retry.
+
+### 9. The quotation check penalises a missing bullet mark
+
+**Baseline, l36, attempt 1** · `tr-9eaf3c6044ec18cfe896b225e9601818`
+
+The baseline copied the definition of Hydra correctly without the “•” at the start of the line. The check requires the complete line, so the answer was withheld. This affects nine baseline attempts in l24, l29 and l36. The agent avoids it because it can select a passage by number after a failed quote. Ignoring the bullet mark would raise the baseline to 76 of 120.
+
+### Limits of the checks
+
+Each case names the slide and the fact we expect. A sensible answer from another slide fails. In l12 the baseline explained how hybrid search combines rankings with a sentence from the next slide (`tr-db1d3090b6a6fdf372fca20461bf85ae`). “Fails a check” therefore means that the answer misses our reference, not always that it is wrong.
+
+## Workshop evaluation
+
 Experiment `0e5b95030251b2e6` used the evaluation code, data and lockfile preserved in commit `745de17`. The [original rows](runs/eval_rows.jsonl) record the actual decisions and trace IDs. The [corrected summary](runs/regraded.json) scores the same candidates with the updated answerability check. Attempt numbering in this document starts at one. The JSONL field `run` starts at zero.
 
-## 1. Retake fee and second registration
+### 1. Retake fee and second registration
 
 **Agent, c01, attempt 1** · `tr-f5eb95092b12e492666df97401219595`
 
@@ -10,7 +78,7 @@ The agent searched for “retake fee” and retrieved the correct section. It as
 
 Both prompts now distinguish the two fees. The agent still confused them in the full run. The regression test checks that this mistake stays hidden from students.
 
-## 2. Great distinction
+### 2. Great distinction
 
 **Baseline, c08, attempt 1** · `tr-374de72a955bc45473005aead0d00f03`
 
@@ -18,7 +86,7 @@ The baseline received the entire corpus. It gave the correct 16/20 threshold but
 
 The guard requires complete sentences to preserve conditions and negations. A correct paraphrase can fail this rule. The tests allow a missing final full stop and reject an incomplete sentence.
 
-## 3. Payment location
+### 3. Payment location
 
 **Agent, c22, attempt 1** · `tr-94f80e09f40854c8ed6921a9d4601b6e`
 
@@ -26,13 +94,13 @@ Both writers asked “What is the cost of a retake exam and where should the pay
 
 The updated grader checks each recognised question type. A regression test covers this draft and a valid question about where and when to unregister. Regrading rejected all six original answers for c22. The six [follow-up attempts](runs/c22_followup.jsonl) used the corrected guard. Both writers generated the same incomplete draft three times. The guard withheld all six and every trace was checked. This targeted repeat is separate from the 132 original attempts.
 
-## 4. Invalid JSON
+### 4. Invalid JSON
 
 **Baseline, c18, attempt 1** · `tr-8178a6b08642b6e5765f3cd7943ef6d9`
 
 The model span shows unescaped double quotation marks around “binding condition” inside the JSON answer string. The parser rejected all three attempts. The application withheld the replies. The agent correctly escaped the quotation marks in all three attempts.
 
-## Additional regression
+### Additional regression
 
 **Agent, c17, attempt 1** · `tr-d455afb1f37f062a40f79afaf44f48d4`
 

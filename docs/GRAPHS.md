@@ -1,5 +1,44 @@
 # Course companion graphs
 
+## Lecture results
+
+Each approach received 40 cases three times. The last ten cases were written after the first run guided changes to the system. Neither approach had seen them. The [attempt rows](runs/lecture_rows.jsonl) and [summary](runs/lecture_results.json) hold the full data.
+
+```text
+Pass@1, all 40 cases                          Successful attempts
+Agent     ████████████░░░░░░░░                72/120  (60%)
+Baseline  ███████████░░░░░░░░░                67/120  (56%)
+
+Pass@1, ten held-out cases
+Agent     ██████████░░░░░░░░░░                15/30   (50%)
+Baseline  ████████████████░░░░                24/30   (80%)
+
+Displayed questions that fail a check
+Agent     ███░░░░░░░░░░░░░░░░░                15/87   (17%)
+Baseline  ██████░░░░░░░░░░░░░░                29/96   (30%)
+
+Median latency                                Seconds per attempt
+Agent     ████████████████████                47.3 s
+Baseline  █████                               12.4 s
+```
+
+## How a lecture question is checked
+
+```mermaid
+flowchart TD
+    A["Student topic"] --> B["Writer searches and drafts through MCP"]
+    B --> C{"Code checks: citation, exact quote, topic, safety"}
+    C -->|Fail| X["Withhold and record the reason"]
+    C -->|Pass| D["Verifier sees the question and slide, not the answer"]
+    D --> E["Verifier answers and copies one line"]
+    E --> F{"Is the line on the slide and inside the quote?"}
+    F -->|Yes| G["Show question, answer and slide ID"]
+    F -->|No, first time| B
+    F -->|No, second time| X
+```
+
+# Workshop graphs
+
 Follow one internship question through the workshop agent (`--workshop`), then compare the two writers. The examples use the [saved evaluation rows](runs/eval_rows.jsonl). The [corrected scores](runs/regraded.json) use the same outputs with the updated grader.
 
 ## 1. How the agent decides what to do
