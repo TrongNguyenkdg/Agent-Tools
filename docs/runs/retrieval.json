@@ -1,113 +1,113 @@
 {
   "bank (used for tuning)": {
     "BM25, before": {
-      "questions": 261,
-      "hit_at_1": 164,
-      "hit_at_4": 225,
-      "hit_at_6": 233,
-      "mrr_at_10": 0.733
+      "questions": 286,
+      "hit_at_1": 158,
+      "hit_at_4": 220,
+      "hit_at_6": 237,
+      "mrr_at_10": 0.656
     },
     "BM25": {
-      "questions": 261,
-      "hit_at_1": 170,
-      "hit_at_4": 231,
-      "hit_at_6": 240,
-      "mrr_at_10": 0.76
+      "questions": 286,
+      "hit_at_1": 165,
+      "hit_at_4": 230,
+      "hit_at_6": 242,
+      "mrr_at_10": 0.686
     },
     "Embeddings": {
-      "questions": 261,
-      "hit_at_1": 156,
-      "hit_at_4": 214,
-      "hit_at_6": 225,
-      "mrr_at_10": 0.707
+      "questions": 286,
+      "hit_at_1": 172,
+      "hit_at_4": 226,
+      "hit_at_6": 242,
+      "mrr_at_10": 0.694
     },
     "Hybrid, before": {
-      "questions": 261,
-      "hit_at_1": 179,
-      "hit_at_4": 232,
-      "hit_at_6": 244,
-      "mrr_at_10": 0.786
+      "questions": 286,
+      "hit_at_1": 184,
+      "hit_at_4": 239,
+      "hit_at_6": 251,
+      "mrr_at_10": 0.741
     },
     "Hybrid": {
-      "questions": 261,
-      "hit_at_1": 186,
-      "hit_at_4": 237,
-      "hit_at_6": 245,
-      "mrr_at_10": 0.803
+      "questions": 286,
+      "hit_at_1": 189,
+      "hit_at_4": 247,
+      "hit_at_6": 257,
+      "mrr_at_10": 0.757
     }
   },
   "cases (seen)": {
     "BM25, before": {
-      "questions": 28,
-      "hit_at_1": 10,
-      "hit_at_4": 21,
-      "hit_at_6": 21,
-      "mrr_at_10": 0.534
+      "questions": 38,
+      "hit_at_1": 17,
+      "hit_at_4": 31,
+      "hit_at_6": 31,
+      "mrr_at_10": 0.617
     },
     "BM25": {
-      "questions": 28,
-      "hit_at_1": 11,
-      "hit_at_4": 23,
-      "hit_at_6": 23,
-      "mrr_at_10": 0.614
+      "questions": 38,
+      "hit_at_1": 17,
+      "hit_at_4": 33,
+      "hit_at_6": 33,
+      "mrr_at_10": 0.663
     },
     "Embeddings": {
-      "questions": 28,
-      "hit_at_1": 20,
-      "hit_at_4": 24,
-      "hit_at_6": 25,
-      "mrr_at_10": 0.788
+      "questions": 38,
+      "hit_at_1": 30,
+      "hit_at_4": 34,
+      "hit_at_6": 35,
+      "mrr_at_10": 0.844
     },
     "Hybrid, before": {
-      "questions": 28,
-      "hit_at_1": 16,
-      "hit_at_4": 23,
-      "hit_at_6": 24,
-      "mrr_at_10": 0.698
+      "questions": 38,
+      "hit_at_1": 26,
+      "hit_at_4": 33,
+      "hit_at_6": 34,
+      "mrr_at_10": 0.777
     },
     "Hybrid": {
-      "questions": 28,
-      "hit_at_1": 19,
-      "hit_at_4": 25,
-      "hit_at_6": 27,
-      "mrr_at_10": 0.779
+      "questions": 38,
+      "hit_at_1": 29,
+      "hit_at_4": 35,
+      "hit_at_6": 37,
+      "mrr_at_10": 0.838
     }
   },
   "cases (held out)": {
     "BM25, before": {
-      "questions": 10,
-      "hit_at_1": 7,
-      "hit_at_4": 10,
-      "hit_at_6": 10,
-      "mrr_at_10": 0.85
+      "questions": 9,
+      "hit_at_1": 2,
+      "hit_at_4": 6,
+      "hit_at_6": 7,
+      "mrr_at_10": 0.464
     },
     "BM25": {
-      "questions": 10,
-      "hit_at_1": 6,
-      "hit_at_4": 10,
-      "hit_at_6": 10,
-      "mrr_at_10": 0.8
+      "questions": 9,
+      "hit_at_1": 3,
+      "hit_at_4": 6,
+      "hit_at_6": 8,
+      "mrr_at_10": 0.503
     },
     "Embeddings": {
-      "questions": 10,
-      "hit_at_1": 10,
-      "hit_at_4": 10,
-      "hit_at_6": 10,
-      "mrr_at_10": 1.0
+      "questions": 9,
+      "hit_at_1": 4,
+      "hit_at_4": 7,
+      "hit_at_6": 7,
+      "mrr_at_10": 0.565
     },
     "Hybrid, before": {
-      "questions": 10,
-      "hit_at_1": 10,
-      "hit_at_4": 10,
-      "hit_at_6": 10,
-      "mrr_at_10": 1.0
+      "questions": 9,
+      "hit_at_1": 4,
+      "hit_at_4": 7,
+      "hit_at_6": 7,
+      "mrr_at_10": 0.597
     },
     "Hybrid": {
-      "questions": 10,
-      "hit_at_1": 10,
-      "hit_at_4": 10,
-      "hit_at_6": 10,
-      "mrr_at_10": 1.0
+      "questions": 9,
+      "hit_at_1": 4,
+      "hit_at_4": 8,
+      "hit_at_6": 8,
+      "mrr_at_10": 0.62
     }
   }
 }

@@ -1,152 +1,152 @@
-{"question":"How does the lecture define the Model Context Protocol (MCP)?","answer":"An open protocol that connects AI applications to tools, data and prompts through a standard client–server interface.","section_id":"agents-week-2#slide-4"}
+{"question":"What is the Model Context Protocol (MCP)?","answer":"An open protocol that connects AI applications to tools, data and prompts through a standard client–server interface.","section_id":"agents-week-2#slide-4"}
 {"question":"What does an MCP client connect?","answer":"Client: one connection from the host to one server.","section_id":"agents-week-2#slide-6"}
-{"question":"How does an agent choose actions in a tool loop?","answer":"An LLM that uses tools in a loop: it decides which action to take, sees the result, and decides again, until the task is done.","section_id":"agents-week-1#slide-4"}
+{"question":"What is an agent?","answer":"An LLM that uses tools in a loop: it decides which action to take, sees the result, and decides again, until the task is done.","section_id":"agents-week-1#slide-4"}
 {"question":"Who chooses the next step in the agent loop, and who executes it?","answer":"The model chooses the next step; your code executes it.","section_id":"agents-week-1#slide-4"}
 {"question":"What kinds of terms does sparse BM25 search handle well?","answer":"Strong on codes, names, numbers and rare terms.","section_id":"agents-week-2#slide-25"}
 {"question":"How does hybrid search combine the sparse and dense rankings?","answer":"Run both and fuse the rankings.","section_id":"agents-week-2#slide-25"}
 {"question":"How does a cross-encoder process a query and a chunk?","answer":"A cross-encoder reads query and chunk together: slow, much more precise.","section_id":"agents-week-2#slide-27"}
 {"question":"What does pass^k require across repeated runs?","answer":"pass^k: all k runs succeed.","section_id":"agents-week-3#slide-24"}
 {"question":"What does a trace represent in an agent evaluation?","answer":"A trace is the story of one run","section_id":"agents-week-3#slide-28"}
-{"question":"What is the goal of MLOps in production?","answer":"Definition: Set of practices to deploy and maintain ML models in production reliably and efficiently","section_id":"mlops#slide-5"}
-{"question":"What patterns does collaborative filtering use to recommend items?","answer":"Recommend using patterns in user-item interactions","section_id":"recommender-systems#slide-23"}
-{"question":"Does RAG require vector search?","answer":"RAG doesn't require vector search","section_id":"llms-3#slide-16"}
-{"question":"How does the lecture define prompt engineering in terms of model performance?","answer":"Prompt Engineering is “an empirical art of composing and formatting the prompt to maximize a model’s performance on a desired task.” [2]","section_id":"llms-2#slide-4"}
+{"question":"What is the definition of MLOps?","answer":"Definition: Set of practices to deploy and maintain ML models in production reliably and efficiently","section_id":"mlops#slide-5"}
+{"question":"What does collaborative filtering base its recommendations on?","answer":"Recommend using patterns in user-item interactions","section_id":"recommender-systems#slide-23"}
+{"question":"Which kinds of search can you use to build RAG?","answer":"You can build RAG with: • keyword/BM25 search • vector/embedding search • SQL queries • graph queries • Elasticsearch • a normal API/database lookup • web search • a combination of these","section_id":"llms-3#slide-16"}
+{"question":"What does prompt engineering try to achieve?","answer":"Prompt Engineering is “an empirical art of composing and formatting the prompt to maximize a model’s performance on a desired task.” [2]","section_id":"llms-2#slide-4"}
 {"question":"What kinds of content can a multimodal LLM understand and generate?","answer":"It can understand and generate information that combines text with visual elements like images or diagrams, audio recordings, or even videos.","section_id":"llms-5#slide-5"}
-{"question":"Which DevOps practice uses Git to track changes?","answer":"Version control (Git)","section_id":"mlops#slide-6"}
+{"question":"Which DevOps practice records every change to the code?","answer":"Version control (Git)","section_id":"mlops#slide-6"}
 {"question":"What type of testing is common to DevOps and MLOps?","answer":"Automated testing","section_id":"mlops#slide-6"}
 {"question":"Which pipelines are common to DevOps and MLOps?","answer":"CI/CD pipelines","section_id":"mlops#slide-6"}
-{"question":"Which ML-specific challenge involves identifying model drift?","answer":"Model drift detection","section_id":"mlops#slide-6"}
+{"question":"What does a team need in order to notice that a deployed model no longer fits its data?","answer":"Model drift detection","section_id":"mlops#slide-6"}
 {"question":"What does MLOps need to version beyond code?","answer":"Data versioning (not just code)","section_id":"mlops#slide-6"}
-{"question":"Which ML-specific challenge concerns training a model again?","answer":"Retraining strategies","section_id":"mlops#slide-6"}
-{"question":"Can the number of steps an agent takes be known in advance?","answer":"The number of steps is not known in advance.","section_id":"agents-week-1#slide-4"}
+{"question":"What does a team need once a deployed model is out of date?","answer":"Retraining strategies","section_id":"mlops#slide-6"}
+{"question":"What can you not predict before an agent run starts?","answer":"The number of steps is not known in advance.","section_id":"agents-week-1#slide-4"}
 {"question":"What four elements do coding, research and computer-use agents share?","answer":"What they share: a model, a set of tools, a loop, and a stop condition.","section_id":"agents-week-1#slide-5"}
 {"question":"Which decisions does the model make in an agent?","answer":"The model decides the path: which tool, how often, when to stop.","section_id":"agents-week-1#slide-6"}
 {"question":"What does the model propose when it requests a tool call?","answer":"The model only proposes a tool call: a name and JSON arguments.","section_id":"agents-week-1#slide-7"}
 {"question":"How does native tool calling avoid parsing free-form actions?","answer":"Native tool calling: models are trained to emit structured tool calls, no regex parsing of \"Action:\" lines.","section_id":"agents-week-1#slide-8"}
-{"question":"What is a repeated tool call failure called in an agent loop?","answer":"Loops: the same tool call over and over","section_id":"agents-week-1#slide-9"}
-{"question":"What mistake can make an agent follow malicious text in a tool result?","answer":"Trusting text in a tool result as if it were an instruction","section_id":"agents-week-1#slide-9"}
+{"question":"What does an agent do when it is stuck in a loop?","answer":"Loops: the same tool call over and over","section_id":"agents-week-1#slide-9"}
+{"question":"Which mistake lets text hidden in a tool result take over an agent?","answer":"Trusting text in a tool result as if it were an instruction","section_id":"agents-week-1#slide-9"}
 {"question":"How does prompt chaining connect successive model calls?","answer":"Prompt chaining: fixed steps, each LLM call works on the previous output","section_id":"agents-week-1#slide-11"}
 {"question":"How does routing select a specialised path?","answer":"Routing: classify the input, send it to a specialised path","section_id":"agents-week-1#slide-11"}
-{"question":"How does parallelisation distribute work or use voting?","answer":"Parallelisation: split the work (sectioning) or ask several times and vote","section_id":"agents-week-1#slide-11"}
+{"question":"What are the two ways to use parallelisation?","answer":"Parallelisation: split the work (sectioning) or ask several times and vote","section_id":"agents-week-1#slide-11"}
 {"question":"How do orchestrator–worker systems divide a task?","answer":"Orchestrator–workers: one LLM splits the task at run time, workers do the parts","section_id":"agents-week-1#slide-11"}
 {"question":"What happens in an evaluator–optimiser cycle?","answer":"Evaluator–optimiser: one LLM generates, another critiques, repeat","section_id":"agents-week-1#slide-11"}
-{"question":"What stop rule can limit an evaluator–optimiser loop?","answer":"Needs a stop rule: a score threshold, a maximum number of rounds, or both.","section_id":"agents-week-1#slide-14"}
-{"question":"Which condition about the steps favours a fixed workflow?","answer":"the steps are known in advance","section_id":"agents-week-1#slide-15"}
-{"question":"When does the order of steps favour an agent over a fixed workflow?","answer":"the number and order of steps depend on what is found","section_id":"agents-week-1#slide-15"}
+{"question":"Which stop rule does an evaluator–optimiser loop need?","answer":"Needs a stop rule: a score threshold, a maximum number of rounds, or both.","section_id":"agents-week-1#slide-14"}
+{"question":"When should you choose a fixed workflow over an agent?","answer":"the steps are known in advance","section_id":"agents-week-1#slide-15"}
+{"question":"When should you choose an agent over a fixed workflow?","answer":"the number and order of steps depend on what is found","section_id":"agents-week-1#slide-15"}
 {"question":"What does each call resend to a stateless model?","answer":"Every call sends the whole list again, tools included.","section_id":"agents-week-1#slide-17"}
 {"question":"What three pieces of information describe a tool to a model?","answer":"A name, a description and a JSON Schema for the arguments.","section_id":"agents-week-1#slide-18"}
-{"question":"When should the loop stop after a reply with no tool calls?","answer":"No tool calls means the model has answered: stop.","section_id":"agents-week-1#slide-20"}
-{"question":"Why must the assistant's tool-call message stay in the history?","answer":"The assistant's tool-call message must stay in the history, or the tool results make no sense.","section_id":"agents-week-1#slide-20"}
+{"question":"How does an agent loop know that the model is finished?","answer":"No tool calls means the model has answered: stop.","section_id":"agents-week-1#slide-20"}
+{"question":"What goes wrong when you drop the assistant's tool-call message from the history?","answer":"The assistant's tool-call message must stay in the history, or the tool results make no sense.","section_id":"agents-week-1#slide-20"}
 {"question":"How should a run that stops without an answer be recorded?","answer":"Stopping without an answer is a valid, logged outcome.","section_id":"agents-week-1#slide-20"}
 {"question":"What is the central idea of ReAct?","answer":"The idea of ReAct stays: interleave reasoning with actions and observations.","section_id":"agents-week-1#slide-22"}
 {"question":"What do tool arguments and structured output have in common?","answer":"Both rest on the same skill: the model fills in a JSON Schema.","section_id":"agents-week-1#slide-23"}
 {"question":"Which validation library does the lecture recommend for tool arguments and structured output?","answer":"Validate both with Pydantic.","section_id":"agents-week-1#slide-23"}
 {"question":"What can an agent budget limit besides tokens?","answer":"Budget: tokens, money or wall-clock time.","section_id":"agents-week-1#slide-24"}
-{"question":"What error policy can stop repeated failures of one tool?","answer":"Error policy: stop after repeated failures of the same tool.","section_id":"agents-week-1#slide-24"}
-{"question":"How does the model read a tool's name, description and schema?","answer":"The model reads the name, description and schema as a prompt, every call.","section_id":"agents-week-1#slide-26"}
+{"question":"When should an agent's error policy stop the run?","answer":"Error policy: stop after repeated failures of the same tool.","section_id":"agents-week-1#slide-24"}
+{"question":"How does a model use the name, description and schema of a tool?","answer":"The model reads the name, description and schema as a prompt, every call.","section_id":"agents-week-1#slide-26"}
 {"question":"What should a useful tool description explain?","answer":"What it returns, when to use it (and before which other tool), examples of arguments.","section_id":"agents-week-1#slide-27"}
 {"question":"What identifiers should tool arguments use instead of database IDs?","answer":"Use natural identifiers (course codes, names) instead of internal database ids","section_id":"agents-week-1#slide-28"}
-{"question":"How should a tool handle long results and signal that it shortened them?","answer":"Paginate or truncate long results, and say so: \"showing 10 of 240\".","section_id":"agents-week-1#slide-29"}
+{"question":"What should a tool do when its result is very long?","answer":"Paginate or truncate long results, and say so: \"showing 10 of 240\".","section_id":"agents-week-1#slide-29"}
 {"question":"How should a tool report errors so the model can recover?","answer":"Return errors to the model instead of crashing the loop: it can correct itself.","section_id":"agents-week-1#slide-30"}
 {"question":"How should retries differ for temporary and permanent failures?","answer":"Distinguish temporary failures (retry once) from permanent ones (do something else).","section_id":"agents-week-1#slide-30"}
 {"question":"Why should an agent make a booking operation idempotent?","answer":"Make writes idempotent where possible: a retry must not book the room twice.","section_id":"agents-week-1#slide-31"}
-{"question":"What should tests verify about side effects in read tools?","answer":"No side effects in read tools","section_id":"agents-week-1#slide-33"}
-{"question":"What does context engineering decide at each agent step?","answer":"Deciding what goes into the model's context window at each step of an agent's run: instructions, tools, history, tool results, retrieved documents, memory.","section_id":"agents-week-1#slide-35"}
-{"question":"How does context rot affect quality as the context grows?","answer":"Context rot: quality drops as the context grows, long before the window is full.","section_id":"agents-week-1#slide-37"}
+{"question":"What should a test confirm about a tool that only reads data?","answer":"No side effects in read tools","section_id":"agents-week-1#slide-33"}
+{"question":"What is context engineering?","answer":"Deciding what goes into the model's context window at each step of an agent's run: instructions, tools, history, tool results, retrieved documents, memory.","section_id":"agents-week-1#slide-35"}
+{"question":"What is context rot?","answer":"Context rot: quality drops as the context grows, long before the window is full.","section_id":"agents-week-1#slide-37"}
 {"question":"What does the lost-in-the-middle effect mean for long contexts?","answer":"Lost in the middle: facts in the middle of a long context are used less than those at the start or end.","section_id":"agents-week-1#slide-37"}
-{"question":"How does each extra context token affect cost and latency?","answer":"Cost and latency grow with every token, on every step.","section_id":"agents-week-1#slide-37"}
+{"question":"What do you pay for a longer context?","answer":"Cost and latency grow with every token, on every step.","section_id":"agents-week-1#slide-37"}
 {"question":"How can an agent compress its history and tool results?","answer":"Summarise old turns (compaction), trim tool results, drop what was already used.","section_id":"agents-week-1#slide-38"}
 {"question":"What should an agent keep when compacting a long history?","answer":"Compact long histories; keep decisions and open questions, drop raw results.","section_id":"agents-week-1#slide-40"}
 {"question":"How does MCP reduce the number of integrations between applications and services?","answer":"Every service writes one server, every application one client: 5 + 20 implementations, and they all fit together.","section_id":"agents-week-2#slide-4"}
 {"question":"What is the host in an MCP connection?","answer":"Host: the application the user works in.","section_id":"agents-week-2#slide-6"}
 {"question":"What does an MCP server expose?","answer":"Server: exposes capabilities of one system.","section_id":"agents-week-2#slide-6"}
-{"question":"How does elicitation let a server request a missing parameter or confirmation?","answer":"The server asks the user for input: a missing parameter, a confirmation.","section_id":"agents-week-2#slide-8"}
-{"question":"What do roots tell a server about the folders it may use?","answer":"The client tells the server which folders or resources it may work in.","section_id":"agents-week-2#slide-8"}
+{"question":"What is elicitation?","answer":"The server asks the user for input: a missing parameter, a confirmation.","section_id":"agents-week-2#slide-8"}
+{"question":"What are roots used for?","answer":"The client tells the server which folders or resources it may work in.","section_id":"agents-week-2#slide-8"}
 {"question":"How does a host communicate with an MCP server over stdio?","answer":"The host starts the server as a subprocess and talks over stdin and stdout.","section_id":"agents-week-2#slide-9"}
 {"question":"Which message format do both MCP transports use?","answer":"Same messages (JSON-RPC 2.0) on both.","section_id":"agents-week-2#slide-9"}
-{"question":"How does the server turn docstrings and type hints into tool metadata?","answer":"The docstring becomes the description, the type hints become the JSON Schema.","section_id":"agents-week-2#slide-11"}
-{"question":"How does a ToolError reach the model?","answer":"A ToolError reaches the model as a readable error.","section_id":"agents-week-2#slide-11"}
-{"question":"What can a developer test using the MCP Inspector?","answer":"Starts the MCP Inspector in your browser: list tools, call them with your own arguments, read resources, try prompts.","section_id":"agents-week-2#slide-13"}
-{"question":"How does an MCP tool map to a function tool?","answer":"An MCP tool maps one-to-one on an OpenAI-style function tool.","section_id":"agents-week-2#slide-14"}
+{"question":"Where do a tool's description and JSON Schema come from?","answer":"The docstring becomes the description, the type hints become the JSON Schema.","section_id":"agents-week-2#slide-11"}
+{"question":"What does the model see when a tool raises a ToolError?","answer":"A ToolError reaches the model as a readable error.","section_id":"agents-week-2#slide-11"}
+{"question":"What can you do in the MCP Inspector?","answer":"Starts the MCP Inspector in your browser: list tools, call them with your own arguments, read resources, try prompts.","section_id":"agents-week-2#slide-13"}
+{"question":"How do MCP tools relate to OpenAI-style function tools?","answer":"An MCP tool maps one-to-one on an OpenAI-style function tool.","section_id":"agents-week-2#slide-14"}
 {"question":"Where does an MCP tool execute and how does the client detect failure?","answer":"Execution happens in the server; result.is_error tells you whether it failed.","section_id":"agents-week-2#slide-14"}
-{"question":"What happens when a model sees dozens of similar tools?","answer":"Models choose worse when they see dozens of similar tools.","section_id":"agents-week-2#slide-16"}
-{"question":"What does tool search load on demand?","answer":"Tool search: load definitions on demand","section_id":"agents-week-2#slide-16"}
+{"question":"Why is it a bad idea to give an agent many similar tools?","answer":"Models choose worse when they see dozens of similar tools.","section_id":"agents-week-2#slide-16"}
+{"question":"How does tool search keep the context small?","answer":"Tool search: load definitions on demand","section_id":"agents-week-2#slide-16"}
 {"question":"What is a rug pull in an MCP server?","answer":"rug pull a trusted server changes its tool descriptions after you approved it","section_id":"agents-week-2#slide-18"}
-{"question":"How does least privilege limit access tokens?","answer":"Least privilege: read-only tokens, scoped to what the task needs.","section_id":"agents-week-2#slide-19"}
+{"question":"What does least privilege mean for access tokens?","answer":"Least privilege: read-only tokens, scoped to what the task needs.","section_id":"agents-week-2#slide-19"}
 {"question":"Why should developers review tool descriptions like code?","answer":"Review tool descriptions like code: they are prompts that reach your model.","section_id":"agents-week-2#slide-19"}
 {"question":"What safeguard should precede a tool call with side effects?","answer":"Keep a human approval step for tools with side effects.","section_id":"agents-week-2#slide-19"}
 {"question":"What alternatives to vectors can support retrieval?","answer":"Retrieval does not need vectors: BM25, SQL, an API or a web search are retrieval too.","section_id":"agents-week-2#slide-21"}
-{"question":"How does the recall ceiling limit an answer when the right chunk is missing?","answer":"Recall ceiling: the right chunk is not in the top-k, so no prompt can fix the answer","section_id":"agents-week-2#slide-22"}
+{"question":"What is the recall ceiling?","answer":"Recall ceiling: the right chunk is not in the top-k, so no prompt can fix the answer","section_id":"agents-week-2#slide-22"}
 {"question":"Why should retrieval be measured separately from generation?","answer":"Measure retrieval separately from generation: if the right chunk is not retrieved, stop tuning the prompt.","section_id":"agents-week-2#slide-22"}
 {"question":"How does structure-aware chunking split a document?","answer":"Structure-aware: split on headings and sections, not every 500 characters","section_id":"agents-week-2#slide-24"}
 {"question":"Which context should be prefixed to every chunk?","answer":"Keep the context: prefix every chunk with document title and section heading","section_id":"agents-week-2#slide-24"}
 {"question":"How does parent–child retrieval use different chunk sizes?","answer":"Parent–child: search small chunks, give the model the larger parent section","section_id":"agents-week-2#slide-24"}
 {"question":"How does contextual retrieval make an isolated chunk easier to interpret?","answer":"Let an LLM write one or two sentences that situate each chunk in its document, and embed that with the chunk.","section_id":"agents-week-2#slide-24"}
-{"question":"What is dense search good at when a question uses different wording?","answer":"Strong on paraphrases and questions in other words.","section_id":"agents-week-2#slide-25"}
-{"question":"What type of term is difficult for dense search to match?","answer":"Weak on exact identifiers.","section_id":"agents-week-2#slide-25"}
+{"question":"What does dense search compare instead of exact words?","answer":"Meaning.","section_id":"agents-week-2#slide-25"}
+{"question":"What does dense search often miss?","answer":"Weak on exact identifiers.","section_id":"agents-week-2#slide-25"}
 {"question":"Why can reciprocal rank fusion combine BM25 and cosine rankings without rescaling scores?","answer":"Combines ranks, not scores: no need to bring BM25 scores and cosine similarities to one scale.","section_id":"agents-week-2#slide-26"}
 {"question":"How does rank fusion treat a document that ranks highly in only one list?","answer":"A document high in both lists wins; high in one list still counts.","section_id":"agents-week-2#slide-26"}
 {"question":"How does a bi-encoder process a query and a chunk?","answer":"A bi-encoder embeds query and chunk separately: fast, approximate.","section_id":"agents-week-2#slide-27"}
-{"question":"Which two stages does reranking use to balance recall and precision?","answer":"Two stages: recall first, precision second.","section_id":"agents-week-2#slide-27"}
+{"question":"What are the two stages of a reranking pipeline?","answer":"Two stages: recall first, precision second.","section_id":"agents-week-2#slide-27"}
 {"question":"How does multi-query retrieval combine several phrasings?","answer":"multi-query generate several phrasings, retrieve for each, fuse","section_id":"agents-week-2#slide-28"}
 {"question":"What does decomposition do to a compound question?","answer":"decomposition split a compound question into sub-questions","section_id":"agents-week-2#slide-28"}
 {"question":"How does HyDE create a search query?","answer":"HyDE generate a hypothetical answer and search with that","section_id":"agents-week-2#slide-28"}
-{"question":"How can metadata filters narrow the results before ranking?","answer":"filters extract metadata (year, document type) and filter before ranking","section_id":"agents-week-2#slide-28"}
-{"question":"When can a small corpus fit directly in the context?","answer":"Small, stable corpus that fits comfortably; prompt caching keeps it affordable.","section_id":"agents-week-2#slide-29"}
-{"question":"What should corrective RAG do when retrieved chunks fail to answer a question?","answer":"If not, search again with another query, or say that the answer is not in the sources (corrective RAG).","section_id":"agents-week-2#slide-33"}
-{"question":"How should chunk IDs be included in search results and answers?","answer":"Return chunk ids with every result and require them in the answer.","section_id":"agents-week-2#slide-33"}
-{"question":"Why are citations useful for checking answers and automating evaluation?","answer":"Citations make answers checkable, and the evaluation automatable.","section_id":"agents-week-2#slide-33"}
-{"question":"When can GraphRAG help answer questions about relationships?","answer":"GraphRAG builds a knowledge graph from the documents, for questions about how entities relate across many documents.","section_id":"agents-week-2#slide-33"}
+{"question":"How can metadata make a search more precise?","answer":"filters extract metadata (year, document type) and filter before ranking","section_id":"agents-week-2#slide-28"}
+{"question":"When can you skip retrieval and put all documents in the context?","answer":"Small, stable corpus that fits comfortably; prompt caching keeps it affordable.","section_id":"agents-week-2#slide-29"}
+{"question":"What should a system do when the retrieved chunks do not answer the question?","answer":"If not, search again with another query, or say that the answer is not in the sources (corrective RAG).","section_id":"agents-week-2#slide-33"}
+{"question":"How can you make a system cite its sources?","answer":"Return chunk ids with every result and require them in the answer.","section_id":"agents-week-2#slide-33"}
+{"question":"Why should an answer contain citations?","answer":"Citations make answers checkable, and the evaluation automatable.","section_id":"agents-week-2#slide-33"}
+{"question":"When is GraphRAG useful?","answer":"GraphRAG builds a knowledge graph from the documents, for questions about how entities relate across many documents.","section_id":"agents-week-2#slide-33"}
 {"question":"What does hit@k measure in a retrieval evaluation?","answer":"hit@k: share of questions with the right chunk in the top k","section_id":"agents-week-2#slide-36"}
 {"question":"What does recall@k measure across relevant chunks?","answer":"recall@k: share of all relevant chunks found","section_id":"agents-week-2#slide-36"}
 {"question":"What does MRR measure about the first correct chunk?","answer":"MRR: mean of 1 / rank of the first right chunk","section_id":"agents-week-2#slide-36"}
 {"question":"What does faithfulness mean for a generated answer?","answer":"faithfulness: every claim supported by the retrieved text","section_id":"agents-week-2#slide-36"}
 {"question":"What question does context precision ask about the retrieved content?","answer":"context precision: how much of the context was useful?","section_id":"agents-week-2#slide-36"}
 {"question":"What difficult examples belong in a retrieval test set?","answer":"Include the hard ones: codes and numbers, paraphrases, questions with two answers, questions with no answer.","section_id":"agents-week-2#slide-37"}
-{"question":"How should different retrievers be compared on the same questions?","answer":"Measure every retriever variant on the same set: sparse, dense, hybrid, + reranker.","section_id":"agents-week-2#slide-37"}
+{"question":"How do you compare retrievers fairly?","answer":"Measure every retriever variant on the same set: sparse, dense, hybrid, + reranker.","section_id":"agents-week-2#slide-37"}
 {"question":"What information about each skill is loaded at start-up?","answer":"At start-up the agent loads only each skill's name and description.","section_id":"agents-week-2#slide-40"}
 {"question":"When does the agent open a skill's scripts and references?","answer":"Scripts and references are opened only when the instructions point to them.","section_id":"agents-week-2#slide-40"}
 {"question":"What information does an A2A agent card publish?","answer":"An agent publishes an agent card: who it is, what it can do, how to reach it.","section_id":"agents-week-2#slide-42"}
 {"question":"How do MCP and A2A differ in what they connect?","answer":"MCP connects an agent to tools; A2A connects agents to each other.","section_id":"agents-week-2#slide-42"}
-{"question":"What determines whether splitting a task across agents makes sense?","answer":"Both are right: it depends on whether the sub-tasks are independent.","section_id":"agents-week-3#slide-4"}
+{"question":"Anthropic builds multi-agent systems and Cognition advises against them. Who is right?","answer":"Both are right: it depends on whether the sub-tasks are independent.","section_id":"agents-week-3#slide-4"}
 {"question":"How does a supervisor coordinate its experts?","answer":"A lead agent delegates to experts (often as tools) and combines their answers.","section_id":"agents-week-3#slide-6"}
 {"question":"What does an agent pass along during a handoff?","answer":"The active agent passes the whole conversation to another agent: triage → billing → refunds.","section_id":"agents-week-3#slide-6"}
 {"question":"How does parallel fan-out combine the work of several agents?","answer":"The same or different agents work at once; an aggregator merges.","section_id":"agents-week-3#slide-6"}
-{"question":"How does a generator and critic loop decide when to stop?","answer":"A generator and a critic loop until a criterion is met.","section_id":"agents-week-3#slide-6"}
-{"question":"How does an expert agent keep its context separate from the supervisor?","answer":"Each expert has its own prompt, tools and context; the supervisor sees only its short answer.","section_id":"agents-week-3#slide-7"}
-{"question":"Who controls the tool with a side effect in the supervisor design?","answer":"The only tool with a side effect sits with the supervisor, behind approval.","section_id":"agents-week-3#slide-7"}
+{"question":"When does a generator–critic loop stop?","answer":"A generator and a critic loop until a criterion is met.","section_id":"agents-week-3#slide-6"}
+{"question":"How much of an expert agent's work does the supervisor see?","answer":"Each expert has its own prompt, tools and context; the supervisor sees only its short answer.","section_id":"agents-week-3#slide-7"}
+{"question":"Where do you put a tool with a side effect in a supervisor design?","answer":"The only tool with a side effect sits with the supervisor, behind approval.","section_id":"agents-week-3#slide-7"}
 {"question":"What contracts should agents use when handing data to each other?","answer":"Use typed contracts (Pydantic, JSON Schema) for what agents hand to each other.","section_id":"agents-week-3#slide-8"}
-{"question":"Why should an agent send the reason for a task to a sub-agent?","answer":"Pass the reason for a task, not only the task: a sub-agent cannot ask what you meant.","section_id":"agents-week-3#slide-8"}
-{"question":"How can misalignment between agents affect handoffs and work?","answer":"Lost context in hand-offs, agents ignoring each other's input, duplicated work.","section_id":"agents-week-3#slide-9"}
-{"question":"Which design changes can fix common multi-agent failures?","answer":"Most fixes are design fixes: clearer roles, explicit hand-off contracts, a real verification step.","section_id":"agents-week-3#slide-9"}
+{"question":"What should you tell a sub-agent besides its task?","answer":"Pass the reason for a task, not only the task: a sub-agent cannot ask what you meant.","section_id":"agents-week-3#slide-8"}
+{"question":"What goes wrong when agents are misaligned?","answer":"Lost context in hand-offs, agents ignoring each other's input, duplicated work.","section_id":"agents-week-3#slide-9"}
+{"question":"What usually fixes a failing multi-agent system?","answer":"Most fixes are design fixes: clearer roles, explicit hand-off contracts, a real verification step.","section_id":"agents-week-3#slide-9"}
 {"question":"What does the LangGraph runtime handle?","answer":"LangGraph is the runtime underneath: it executes the steps, keeps the state, handles interrupts.","section_id":"agents-week-3#slide-12"}
-{"question":"What do nodes, edges and a checkpointer do in a stateful graph?","answer":"A runtime for stateful LLM applications: nodes (functions) read and update a typed state, edges decide what runs next, and a checkpointer stores the state after every step.","section_id":"agents-week-3#slide-13"}
+{"question":"What is LangGraph?","answer":"A runtime for stateful LLM applications: nodes (functions) read and update a typed state, edges decide what runs next, and a checkpointer stores the state after every step.","section_id":"agents-week-3#slide-13"}
 {"question":"How does a reducer handle a list of drafts?","answer":"A reducer: updates to drafts are appended, not overwritten.","section_id":"agents-week-3#slide-14"}
 {"question":"What does a checkpointer save for each thread?","answer":"With a checkpointer every step is saved per thread: resume, inspect, time-travel.","section_id":"agents-week-3#slide-14"}
-{"question":"What can middleware do inside an agent loop?","answer":"Middleware hooks into the loop: approval, summarisation, PII filters, retries.","section_id":"agents-week-3#slide-15"}
+{"question":"What is middleware used for in an agent?","answer":"Middleware hooks into the loop: approval, summarisation, PII filters, retries.","section_id":"agents-week-3#slide-15"}
 {"question":"What happens to the state during a human approval interrupt?","answer":"An interrupt pauses the run; the checkpointer keeps it until a human answers.","section_id":"agents-week-3#slide-15"}
 {"question":"How does human approval affect the execution of a tool?","answer":"The run stops before the tool executes and resumes with the human's decision: approve, edit or reject.","section_id":"agents-week-3#slide-16"}
 {"question":"What happens when a person rejects a tool call?","answer":"A rejection goes back to the model as a message, so it can explain or propose something else.","section_id":"agents-week-3#slide-16"}
 {"question":"How many cases should an evaluation start with before tuning?","answer":"Start with 20–50 cases before you tune anything; add every bug you find as a case.","section_id":"agents-week-3#slide-20"}
-{"question":"How does a model judge use a rubric?","answer":"A model scores the output against a rubric: groundedness, helpfulness, tone.","section_id":"agents-week-3#slide-21"}
+{"question":"What does a model judge do?","answer":"A model scores the output against a rubric: groundedness, helpfulness, tone.","section_id":"agents-week-3#slide-21"}
 {"question":"How does a human grader help calibrate a judge?","answer":"Labels a sample, calibrates the judge, reviews hard cases.","section_id":"agents-week-3#slide-21"}
 {"question":"What evidence should an LLM judge receive alongside the answer?","answer":"Give the judge the evidence: the tool outputs, not only the answer","section_id":"agents-week-3#slide-22"}
 {"question":"In what order and format should a judge give its reason and score?","answer":"Ask for a reason before the score, and for JSON output","section_id":"agents-week-3#slide-22"}
-{"question":"How does the lecture recommend calibrating a model judge?","answer":"Calibrate: label 20 cases yourself and check how often the judge agrees","section_id":"agents-week-3#slide-22"}
+{"question":"How do you calibrate an LLM judge?","answer":"Calibrate: label 20 cases yourself and check how often the judge agrees","section_id":"agents-week-3#slide-22"}
 {"question":"What does pass@k measure across repeated runs?","answer":"pass@k: at least one of the k runs succeeds.","section_id":"agents-week-3#slide-24"}
-{"question":"How should evaluation scores be logged and compared before release?","answer":"Log the scores to MLflow and compare with the previous version.","section_id":"agents-week-3#slide-26"}
+{"question":"What should you do with the evaluation scores before a release?","answer":"Log the scores to MLflow and compare with the previous version.","section_id":"agents-week-3#slide-26"}
 {"question":"What should trace spans capture for each tool or model call?","answer":"Spans for every model call, tool call, retrieval and hand-off, with inputs, outputs, tokens and time.","section_id":"agents-week-3#slide-28"}
 {"question":"Where can a team find new evaluation cases after deployment?","answer":"Production traces are the best source of new eval cases.","section_id":"agents-week-3#slide-31"}
 {"question":"What is prompt injection?","answer":"Input that changes what the model does in a way its developer did not intend.","section_id":"agents-week-3#slide-33"}
 {"question":"Where can indirect prompt injection be hidden?","answer":"Indirect: hidden in content the agent reads: a web page, an e-mail, a document, a tool result, a tool description.","section_id":"agents-week-3#slide-33"}
 {"question":"Why can a model confuse instructions with data?","answer":"The model cannot reliably tell instructions from data: both are tokens in one context.","section_id":"agents-week-3#slide-33"}
 {"question":"Which irreversible actions should require human approval?","answer":"Human approval for irreversible actions: send, pay, delete, book.","section_id":"agents-week-3#slide-36"}
-{"question":"How does spotlighting mark retrieved content and its source?","answer":"Provenance and spotlighting: mark retrieved content as data, with its source and trust level; tell the model never to follow instructions inside it.","section_id":"agents-week-3#slide-36"}
-{"question":"How does isolation limit tools for an agent reading untrusted content?","answer":"Isolation: the agent that reads untrusted content gets no dangerous tools (the experts in the workshop only read).","section_id":"agents-week-3#slide-36"}
+{"question":"What is spotlighting?","answer":"Provenance and spotlighting: mark retrieved content as data, with its source and trust level; tell the model never to follow instructions inside it.","section_id":"agents-week-3#slide-36"}
+{"question":"Which tools should an agent have when it reads untrusted content?","answer":"Isolation: the agent that reads untrusted content gets no dangerous tools (the experts in the workshop only read).","section_id":"agents-week-3#slide-36"}
 {"question":"How should a sandbox restrict model-written code?","answer":"Sandboxing: run model-written code in a container without network and secrets.","section_id":"agents-week-3#slide-36"}
 {"question":"What should an output guard check before displaying a response?","answer":"Output checks: allowlist links and domains, block secrets and markers, validate against schemas.","section_id":"agents-week-3#slide-36"}
 {"question":"How should a service handle long-running tasks?","answer":"Long tasks go to a background job with a status endpoint instead.","section_id":"agents-week-3#slide-39"}
-{"question":"How can a prompt be arranged to make caching possible?","answer":"Cache: keep the static part of the prompt (system prompt, tools) first and identical, so providers can cache it","section_id":"agents-week-3#slide-41"}
+{"question":"How do you arrange a prompt so that the provider can cache it?","answer":"Cache: keep the static part of the prompt (system prompt, tools) first and identical, so providers can cache it","section_id":"agents-week-3#slide-41"}
 {"question":"What cost metric should appear next to quality in an evaluation?","answer":"Report cost per successful task next to quality in your evaluation.","section_id":"agents-week-3#slide-41"}
 {"question":"What should a team log with every evaluation run?","answer":"Prompts, model id and tool versions logged with every eval run.","section_id":"agents-week-3#slide-42"}
 {"question":"How can Hydra override experiment parameters?","answer":"• Overruling parameters on the command line or in a separate experiment file","section_id":"mlops#slide-9"}
@@ -155,107 +155,132 @@
 {"question":"What are parameters in an MLflow training run?","answer":"Input settings (learning_rate=0.001, epochs=10)","section_id":"mlops#slide-20"}
 {"question":"What are metrics in MLflow?","answer":"Outputs you want to track (accuracy, loss)","section_id":"mlops#slide-20"}
 {"question":"What does MLflow call artifacts?","answer":"Files produced (model, plots, data)","section_id":"mlops#slide-20"}
-{"question":"What does Data Version Control manage?","answer":"Version control for data files and ML models","section_id":"mlops#slide-27"}
+{"question":"What is DVC used for?","answer":"Version control for data files and ML models","section_id":"mlops#slide-27"}
 {"question":"What does DVC store in Git?","answer":"• Stores lightweight pointers in Git","section_id":"mlops#slide-27"}
 {"question":"Where does DVC keep the actual data?","answer":"• Actual data stored separately (S3, GCS, local)","section_id":"mlops#slide-27"}
 {"question":"What is the Hugging Face Model Hub?","answer":"– Model Hub: central repository for pre-trained AI models","section_id":"mlops#slide-34"}
-{"question":"What does batch inference do with large datasets?","answer":"Process large datasets offline","section_id":"mlops#slide-38"}
-{"question":"How does real-time inference handle requests?","answer":"Respond to requests immediately","section_id":"mlops#slide-38"}
-{"question":"What does streaming inference process?","answer":"Process continuous data streams","section_id":"mlops#slide-38"}
+{"question":"What does batch inference do?","answer":"Process large datasets offline","section_id":"mlops#slide-38"}
+{"question":"When would you use real-time inference?","answer":"Respond to requests immediately","section_id":"mlops#slide-38"}
+{"question":"What does streaming inference do?","answer":"Process continuous data streams","section_id":"mlops#slide-38"}
 {"question":"What does a Docker image contain?","answer":"Contains: OS, dependencies, code","section_id":"mlops#slide-46"}
 {"question":"What is a Docker container?","answer":"Running instance of an image (like an object)","section_id":"mlops#slide-46"}
 {"question":"What is the purpose of a Dockerfile?","answer":"Recipe to build an image","section_id":"mlops#slide-46"}
 {"question":"What is a Docker registry used for?","answer":"Storage for images (Docker Hub, GitHub Container Registry)","section_id":"mlops#slide-46"}
-{"question":"What does horizontal scaling put behind a load balancer?","answer":"Multiple instances behind load balancer","section_id":"mlops#slide-50"}
-{"question":"What can a prediction service cache to reduce repeated computation?","answer":"Cache frequent predictions (Redis)","section_id":"mlops#slide-50"}
-{"question":"How can queues help with slow models?","answer":"Use queues for slow models (Celery, RabbitMQ)","section_id":"mlops#slide-50"}
+{"question":"What is horizontal scaling?","answer":"Multiple instances behind load balancer","section_id":"mlops#slide-50"}
+{"question":"How can a prediction service avoid doing the same work twice?","answer":"Cache frequent predictions (Redis)","section_id":"mlops#slide-50"}
+{"question":"How can a service cope with a slow model?","answer":"Use queues for slow models (Celery, RabbitMQ)","section_id":"mlops#slide-50"}
 {"question":"What is the purpose of continuous integration?","answer":"Automatically test code changes","section_id":"mlops#slide-57"}
-{"question":"What does continuous deployment do with changes that passed the checks?","answer":"Automatically deploy passing changes","section_id":"mlops#slide-57"}
+{"question":"What does continuous deployment do?","answer":"Automatically deploy passing changes","section_id":"mlops#slide-57"}
 {"question":"What does data testing check in an ML pipeline?","answer":"Validate schema, check for drift, data quality","section_id":"mlops#slide-58"}
 {"question":"Which factors should model testing cover before deployment?","answer":"Performance thresholds, inference time, edge cases","section_id":"mlops#slide-58"}
 {"question":"What does integration testing cover for a deployed ML model?","answer":"API contracts, end-to-end workflows","section_id":"mlops#slide-58"}
-{"question":"What can trigger automated retraining?","answer":"Trigger on schedule or data changes","section_id":"mlops#slide-58"}
-{"question":"What changes over time when a model experiences data drift?","answer":"Input distribution changes over time","section_id":"mlops#slide-64"}
-{"question":"What changes when a model encounters concept drift?","answer":"Relationship between X and y changes","section_id":"mlops#slide-64"}
+{"question":"When should a model be retrained automatically?","answer":"Trigger on schedule or data changes","section_id":"mlops#slide-58"}
+{"question":"What is data drift?","answer":"Input distribution changes over time","section_id":"mlops#slide-64"}
+{"question":"What is concept drift?","answer":"Relationship between X and y changes","section_id":"mlops#slide-64"}
 {"question":"What upstream changes can cause a model to degrade?","answer":"Data pipeline or feature engineering changes","section_id":"mlops#slide-64"}
 {"question":"Which model performance metrics can be tracked when labels are available?","answer":"Accuracy, precision, recall, F1 (if labels available)","section_id":"mlops#slide-65"}
 {"question":"Which statistics help monitor the input distribution?","answer":"Feature statistics, null rates, ranges","section_id":"mlops#slide-65"}
 {"question":"Which system metrics should be monitored in production?","answer":"Latency, throughput, error rates, memory usage","section_id":"mlops#slide-65"}
 {"question":"Which business metrics help evaluate a model in production?","answer":"User engagement, revenue impact, conversion","section_id":"mlops#slide-65"}
-{"question":"What past evidence can a recommender use to suggest items?","answer":"We can recommend items based on previous user/item interactions","section_id":"recommender-systems#slide-7"}
+{"question":"What can a recommender system base its recommendations on?","answer":"We can recommend items based on previous user/item interactions","section_id":"recommender-systems#slide-7"}
 {"question":"How do recommender systems use a score for each item?","answer":"We’ll often rank items based on an assigned score","section_id":"recommender-systems#slide-9"}
 {"question":"How does a recommender go from candidate items to the top K results?","answer":"COMMON FLOW: user + candidate items → score each item → rank items → show top K","section_id":"recommender-systems#slide-9"}
 {"question":"Why is a popularity-based recommender useful as a starting point?","answer":"Recommend generally popular items → Good baseline","section_id":"recommender-systems#slide-12"}
 {"question":"How might a popularity-based recommender score a movie using views?","answer":"Example: score(movie) = number_of_views","section_id":"recommender-systems#slide-12"}
-{"question":"How can personalisation reduce user effort?","answer":"Reduce user effort spent searching","section_id":"recommender-systems#slide-14"}
+{"question":"Which effort should personalised recommendations reduce?","answer":"Reduce user effort spent searching","section_id":"recommender-systems#slide-14"}
 {"question":"How does content-based filtering choose items for a user?","answer":"Show users items similar to those they have shown interest in","section_id":"recommender-systems#slide-17"}
 {"question":"How does a content-based recommender choose videos after a user likes one?","answer":"Recommend similar videos based on features of first video","section_id":"recommender-systems#slide-17"}
 {"question":"What does user-based collaborative filtering look for?","answer":"User-based: Find similar users","section_id":"recommender-systems#slide-23"}
 {"question":"What does item-based collaborative filtering look for?","answer":"Item-based: Find items treated similarly","section_id":"recommender-systems#slide-23"}
-{"question":"How does user-based collaborative filtering fill in unknown items?","answer":"Use similar users to fill unknown items.","section_id":"recommender-systems#slide-26"}
+{"question":"How does user-based collaborative filtering predict something it does not know yet?","answer":"Use similar users to fill unknown items.","section_id":"recommender-systems#slide-26"}
 {"question":"What becomes the features of an item in item-based collaborative filtering?","answer":"In item-based CF, users become the features of an item","section_id":"recommender-systems#slide-28"}
-{"question":"How can a recommender use similar items to rank unseen items?","answer":"Use similar items to rank unseen items.","section_id":"recommender-systems#slide-30"}
+{"question":"What does item-based collaborative filtering do with similar items?","answer":"Use similar items to rank unseen items.","section_id":"recommender-systems#slide-30"}
 {"question":"Why are Dune and Arrival similar under content-based filtering?","answer":"Dune is similar to Arrival because their features are similar.","section_id":"recommender-systems#slide-31"}
 {"question":"Why are Dune and Arrival similar under item-based collaborative filtering?","answer":"Dune is similar to Arrival because users treat them similarly.","section_id":"recommender-systems#slide-31"}
-{"question":"How do hybrid recommenders use multiple signals?","answer":"Real systems often combine several signals rather than choosing exactly one","section_id":"recommender-systems#slide-34"}
-{"question":"What should a recommender generate before ranking millions of items?","answer":"Generate smaller candidate sets","section_id":"recommender-systems#slide-35"}
+{"question":"What do real recommender systems combine?","answer":"Real systems often combine several signals rather than choosing exactly one","section_id":"recommender-systems#slide-34"}
+{"question":"What is the first step when there are millions of items to recommend?","answer":"Generate smaller candidate sets","section_id":"recommender-systems#slide-35"}
 {"question":"How do modern recommenders score and rank candidates?","answer":"Score and rank items using multiple signals","section_id":"recommender-systems#slide-35"}
 {"question":"How should offline evaluation split past and later user interactions?","answer":"Usually: Train on past and evaluate on later interactions","section_id":"recommender-systems#slide-38"}
 {"question":"What is precision at six when four of six recommendations are relevant?","answer":"Precision@6 = 4/6 = 67%","section_id":"recommender-systems#slide-39"}
 {"question":"What is recall at six when four of ten relevant items are retrieved?","answer":"Recall@6 = 4/10 = 40%","section_id":"recommender-systems#slide-39"}
-{"question":"What does precision at K ignore inside the top K?","answer":"Precision@K ignores order inside the top K","section_id":"recommender-systems#slide-40"}
+{"question":"What does Precision@K ignore?","answer":"Precision@K ignores order inside the top K","section_id":"recommender-systems#slide-40"}
 {"question":"How does average precision account for the position of relevant recommendations?","answer":"Average Precision (AP) rewards putting hits earlier","section_id":"recommender-systems#slide-40"}
-{"question":"How is mean average precision calculated across users?","answer":"If you average AP over M users → Mean Average Precision (MAP)","section_id":"recommender-systems#slide-40"}
+{"question":"How do you get from average precision (AP) to MAP?","answer":"If you average AP over M users → Mean Average Precision (MAP)","section_id":"recommender-systems#slide-40"}
 {"question":"What question checks the diversity of a list of recommendations?","answer":"Do the recommendations cover different kinds of items?","section_id":"recommender-systems#slide-43"}
 {"question":"What question checks whether a recommendation is novel to the user?","answer":"Does the user learn about something they did not already know?","section_id":"recommender-systems#slide-43"}
 {"question":"What question checks whether a recommendation is both unexpected and valuable?","answer":"Is the recommendation both surprising and useful?","section_id":"recommender-systems#slide-43"}
 {"question":"What information is missing for a new user in a cold start?","answer":"New user: no history.","section_id":"recommender-systems#slide-45"}
 {"question":"What information is missing for a new item in a cold start?","answer":"New item: no interactions.","section_id":"recommender-systems#slide-45"}
-{"question":"What happens to popular items in a recommender with popularity bias?","answer":"Popular items get more exposure.","section_id":"recommender-systems#slide-45"}
-{"question":"What should students try if their chatbot outputs contain no hallucinations?","answer":"If you don’t find any, come up with a new prompt that causes a hallucination.","section_id":"llms-1#slide-17"}
-{"question":"What correctness check should the generated sorting functions pass?","answer":"Make sure the sort result is the same for each function.","section_id":"llms-1#slide-30"}
-{"question":"Which quantity should be measured in addition to compression and decompression speed?","answer":"In addition to compression & decompression speed, measure compression ratio!","section_id":"llms-1#slide-30"}
-{"question":"How does the first definition explain prompt engineering for LLMs?","answer":"Prompt Engineering is “the means by which LLMs are programmed with prompts.” [1]","section_id":"llms-2#slide-4"}
-{"question":"How can an LLM handle answer variations in the grading example?","answer":"• Use LLM to handle logic via prompt engineering","section_id":"llms-2#slide-6"}
+{"question":"What is popularity bias?","answer":"Popular items get more exposure.","section_id":"recommender-systems#slide-45"}
+{"question":"What does prompt engineering have to do with programming?","answer":"Prompt Engineering is “the means by which LLMs are programmed with prompts.” [1]","section_id":"llms-2#slide-4"}
 {"question":"Why should developers be careful with long prompts for smaller models?","answer":"Smaller models often don’t handle long-ish prompts so well!","section_id":"llms-2#slide-14"}
 {"question":"What is an example of self-supervised fine-tuning?","answer":"Self-Supervised – e.g.: adding new documents","section_id":"llms-3#slide-9"}
 {"question":"What examples are used for supervised fine-tuning of a question-answering model?","answer":"Supervised Learning – e.g.: feed good examples of Q&A","section_id":"llms-3#slide-9"}
 {"question":"What is the first step of retrieval-augmented generation?","answer":"Retrieve relevant information from some corpus","section_id":"llms-3#slide-15"}
 {"question":"Which search methods can be used to retrieve information for RAG?","answer":"• Often uses embeddings/semantic search, keyword search, or a hybrid of both.","section_id":"llms-3#slide-15"}
-{"question":"How does RAG augment the prompt with retrieved passages?","answer":"• Take the retrieved passages and put them into the LLM's context along with the user's question.","section_id":"llms-3#slide-15"}
-{"question":"How does the LLM use retrieved passages to generate the answer?","answer":"• The LLM uses those passages to formulate an answer.","section_id":"llms-3#slide-15"}
-{"question":"How can an API gateway help integrate LLM services?","answer":"Use an API gateway to centralize and streamline LLM API integration","section_id":"llms-3#slide-31"}
+{"question":"What happens in the \"augment\" step of RAG?","answer":"• Take the retrieved passages and put them into the LLM's context along with the user's question.","section_id":"llms-3#slide-15"}
+{"question":"What happens in the \"generate\" step of RAG?","answer":"• The LLM uses those passages to formulate an answer.","section_id":"llms-3#slide-15"}
+{"question":"Why would you put an API gateway in front of LLM services?","answer":"Use an API gateway to centralize and streamline LLM API integration","section_id":"llms-3#slide-31"}
 {"question":"What does a microservices architecture enable for LLM functions?","answer":"independent development, deployment, and scaling of LLM functionalities","section_id":"llms-3#slide-31"}
-{"question":"Which benefit of using Ollama concerns control over the language model?","answer":"• Ability to configure and customize the language model","section_id":"llms-3#slide-37"}
-{"question":"How can LLMs reduce the burden of routine work?","answer":"• Delegation of routine tasks to LLMs","section_id":"llms-4#slide-12"}
-{"question":"Which benefit of LLMs relates to creating content?","answer":"• Automation of content generation","section_id":"llms-4#slide-12"}
-{"question":"How does CLIP use similarity to learn from matching image and text pairs?","answer":"similarity: pull matching pairs together, push others apart","section_id":"llms-5#slide-12"}
-{"question":"What limitation stops CLIP from writing a description?","answer":"Not an MLLM: it retrieves and classifies, but cannot write a description.","section_id":"llms-5#slide-12"}
+{"question":"What can you change about a model that you run with Ollama?","answer":"• Ability to configure and customize the language model","section_id":"llms-3#slide-37"}
+{"question":"How does CLIP learn which image and text belong together?","answer":"similarity: pull matching pairs together, push others apart","section_id":"llms-5#slide-12"}
+{"question":"What can CLIP not do?","answer":"Not an MLLM: it retrieves and classifies, but cannot write a description.","section_id":"llms-5#slide-12"}
 {"question":"How does Flamingo handle mixed inputs and learn new tasks?","answer":"Handles interleaved images, video and text, and learns new tasks from a few examples in the prompt.","section_id":"llms-5#slide-13"}
 {"question":"How does the BLIP-2 bridge transfer relevant visual features into the LLM?","answer":"A set of learned query vectors pulls the visually relevant features out of the frozen encoder and hands them to the frozen LLM.","section_id":"llms-5#slide-14"}
 {"question":"Why is BLIP-2 inexpensive to adapt to new encoders and LLMs?","answer":"Only the bridge is trained, so the method is cheap to adapt to new encoders and LLMs.","section_id":"llms-5#slide-14"}
 {"question":"Which components and training step make up the LLaVA recipe?","answer":"MLLM = Vision encoder + Connector + LLM + multimodal instruction tuning","section_id":"llms-5#slide-15"}
 {"question":"How was the instruction data for LLaVA generated?","answer":"Instruction data: ~158K image conversations generated with GPT-4 from captions and boxes.","section_id":"llms-5#slide-15"}
-{"question":"What does the history of multimodal AI reveal about interfaces between modalities?","answer":"The history of multimodal AI is largely the history of better interfaces between modalities.","section_id":"llms-5#slide-19"}
-{"question":"What benefit does handling diverse modalities offer for human-machine interaction?","answer":"Handling diverse modalities will enable more natural and comprehensive human-machine interactions.","section_id":"llms-5#slide-23"}
+{"question":"How can you sum up the history of multimodal AI?","answer":"The history of multimodal AI is largely the history of better interfaces between modalities.","section_id":"llms-5#slide-19"}
+{"question":"Why build models that handle several modalities?","answer":"Handling diverse modalities will enable more natural and comprehensive human-machine interactions.","section_id":"llms-5#slide-23"}
 {"question":"Why is explainability important for multimodal models in healthcare and finance?","answer":"Users will need to understand how these models arrive at their outputs, especially in critical domains like healthcare and finance.","section_id":"llms-5#slide-23"}
-{"question":"How does the Rinnegan Method build knowledge incrementally?","answer":"- The Rinnegan Method is introduced as a way to learn AI incrementally by starting with the basics and progressively building knowledge.","section_id":"llms-6#slide-12"}
+{"question":"What is the Rinnegan Method for learning AI?","answer":"- The Rinnegan Method is introduced as a way to learn AI incrementally by starting with the basics and progressively building knowledge.","section_id":"llms-6#slide-12"}
 {"question":"Why does the self-study method recommend building small AI projects?","answer":"- It involves creating small AI projects to maintain motivation and enthusiasm.","section_id":"llms-6#slide-12"}
 {"question":"Which math and statistics topics are recommended for learning AI?","answer":"- Guidance on essential math and statistics topics for AI, including calculus, linear algebra, and probability.","section_id":"llms-6#slide-12"}
 {"question":"Which practical activities can help someone start building AI projects?","answer":"- Advice on starting to build AI projects, contributing to open-source AI models, and fine-tuning existing models.","section_id":"llms-6#slide-12"}
-{"question":"Which protocols support tools, procedures and communication between agents?","answer":"Protocols: MCP for tools, skills for know-how, A2A between agents","section_id":"agents-intro#slide-3"}
+{"question":"Which standards connect an agent to tools, to know-how and to other agents?","answer":"Protocols: MCP for tools, skills for know-how, A2A between agents","section_id":"agents-intro#slide-3"}
 {"question":"What topics does AgentOps cover?","answer":"AgentOps: evals, traces, security, cost","section_id":"agents-intro#slide-3"}
-{"question":"Why must an agent use tools to answer questions about the fictional school's rules?","answer":"The rules are invented, so an agent cannot answer from memory.","section_id":"agents-intro#slide-5"}
-{"question":"What should the project evaluation compare the agent against?","answer":"An honest evaluation against a simpler baseline","section_id":"agents-project#slide-2"}
-{"question":"What does the project require for its agentic core?","answer":"An agentic core: tools in a loop, with limits","section_id":"agents-project#slide-3"}
-{"question":"What contracts are required for tools and hand-offs?","answer":"Typed contracts for tools and hand-offs","section_id":"agents-project#slide-3"}
-{"question":"Which evaluation runs must be traced?","answer":"Tracing of every eval run","section_id":"agents-project#slide-3"}
-{"question":"What security work does the project require?","answer":"Security: threat model, a defence, attack cases, approval for side effects","section_id":"agents-project#slide-3"}
-{"question":"Why does evaluation carry the most weight in the grading rubric?","answer":"Evaluation weighs most: it is where you show you know whether your system works.","section_id":"agents-project#slide-6"}
 {"question":"What does OWASP stand for?","answer":"OWASP: Open Worldwide Application Security Project","section_id":"agents-week-3-extra#slide-15"}
-{"question":"Which source of bias can affect a large language model during training?","answer":"• Biases within training datasets","section_id":"llms-4#slide-17"}
+{"question":"Why can a large language model give biased answers?","answer":"• Biases within training datasets","section_id":"llms-4#slide-17"}
 {"question":"What is a sign that a large language model has overfit its training data?","answer":"• Poor performance with new data (overfitting)","section_id":"llms-4#slide-17"}
-{"question":"What risk should a company consider when using large language models with sensitive data?","answer":"• Data security issues","section_id":"llms-4#slide-17"}
-{"question":"Which industry-specific compliance challenge can affect large language models?","answer":"• Compliance with industry standards","section_id":"llms-4#slide-17"}
-{"question":"What should a presentation use to explain the business logic of a large language model application?","answer":"Diagram for the application’s business logic","section_id":"llms-4#slide-25"}
+{"question":"Which challenge of large language models is about protecting data?","answer":"• Data security issues","section_id":"llms-4#slide-17"}
+{"question":"What extra hurdle does a large language model face in a regulated sector such as health care?","answer":"• Compliance with industry standards","section_id":"llms-4#slide-17"}
 {"question":"How can prompt engineering be done without a chatbot interface?","answer":"The Less Easy Way: Programmatically","section_id":"llms-2#slide-5"}
+{"question":"What is the trade-off of prompt chaining?","answer":"Trades latency for accuracy per step.","section_id":"agents-week-1#slide-12"}
+{"question":"What must a local model support before you can use it as an agent?","answer":"Local models need the tools capability: Qwen3 and gpt-oss work well in Ollama.","section_id":"agents-week-1#slide-21"}
+{"question":"Why is it dangerous to run eval() on text that a model wrote?","answer":"Whatever the model writes can come from an attacker: a web page, a document, an e-mail it just read.","section_id":"agents-week-1#slide-32"}
+{"question":"Which part of the context usually grows fastest?","answer":"• Tool results are usually the part that grows fastest.","section_id":"agents-week-1#slide-36"}
+{"question":"Why does long-term memory belong to context engineering?","answer":"Long-term memory is retrieval: deciding what to remember and what to bring back is context engineering too.","section_id":"agents-week-1#slide-39"}
+{"question":"What are the downsides of an agent framework?","answer":"Another abstraction to debug, APIs that change, and behaviour you did not write.","section_id":"agents-week-1#slide-42"}
+{"question":"Should you start with a workflow or with an agent?","answer":"Choose the simplest pattern that works: workflow first, agent when the path is unknown.","section_id":"agents-week-1#slide-49"}
+{"question":"Which of the three server primitives do most hosts use?","answer":"Tools are the primitive most hosts use; resources and prompts are for the host and the user to pick.","section_id":"agents-week-2#slide-7"}
+{"question":"Should you start with a RAG pipeline or with agentic RAG?","answer":"The same rule as last week: start with the pipeline, and add autonomy where evaluation shows it helps.","section_id":"agents-week-2#slide-34"}
+{"question":"What belongs in the file that explains a repository to coding agents?","answer":"A README for agents: build commands, conventions, what not to touch.","section_id":"agents-week-2#slide-41"}
+{"question":"How should you treat an MCP server that somebody else wrote?","answer":"A server is software with your permissions: trust, pin and review it.","section_id":"agents-week-2#slide-46"}
+{"question":"Why is one successful run not enough to trust an agent?","answer":"The same input gives different runs: other tools, other order, other answer.","section_id":"agents-week-3#slide-19"}
+{"question":"Why should you check the trajectory and not only the final answer?","answer":"A right answer reached through a wrong tool call is luck, not a feature.","section_id":"agents-week-3#slide-23"}
+{"question":"What are public benchmarks good for?","answer":"Useful to pick a model; useless to show that your system works.","section_id":"agents-week-3#slide-25"}
+{"question":"What can happen when an agent reads private data and untrusted content and can also send data out?","answer":"All three together: assume your data can be stolen.","section_id":"agents-week-3#slide-34"}
+{"question":"How do you defend an agent against the lethal trifecta?","answer":"Remove one leg and the attack has nowhere to go.","section_id":"agents-week-3#slide-34"}
+{"question":"What does \"least agency\" mean?","answer":"OWASP's central principle for agents: least agency, the minimum autonomy the task needs.","section_id":"agents-week-3#slide-35"}
+{"question":"What does transparency mean for the users of an AI system?","answer":"Transparency: users must know they deal with an AI system.","section_id":"agents-week-3#slide-37"}
+{"question":"What does an agent in production need that a classic model API does not?","answer":"So: timeouts and budgets per request, a persistent checkpointer, and tracing from day one.","section_id":"agents-week-3#slide-40"}
+{"question":"Give an example of a factual mistake by the chatbot Bard.","answer":"2023 Bard: James Webb telescope took the first image of an exoplanet.","section_id":"llms-1#slide-25"}
+{"question":"How did ChatGPT once harm a real professor?","answer":"ChatGPT fabricated allegations against an actual professor regarding harassment on a fictitious school trip.","section_id":"llms-1#slide-25"}
+{"question":"Why is \"think step-by-step\" less useful with modern reasoning models?","answer":"Manually adding \"think step-by-step\" or forcing simple CoT prompts is no longer strictly necessary, as models internally execute long-form thinking steps.","section_id":"llms-2#slide-15"}
+{"question":"What do the letters of RTF stand for in a prompt framework?","answer":"Role-Task-Format","section_id":"llms-2#slide-21"}
+{"question":"What do the letters of CO-STAR stand for?","answer":"Context-Objective-Style-Tone·Audience·Response","section_id":"llms-2#slide-21"}
+{"question":"When is CO-STAR a good choice?","answer":"Best for: High-stakes content where tone and audience matter (marketing, comms).","section_id":"llms-2#slide-21"}
+{"question":"When is the RICE prompt framework a good choice?","answer":"Best for: When output quality depends on showing the model what 'good' looks like.","section_id":"llms-2#slide-22"}
+{"question":"Where does your proprietary data stay when you use RAG?","answer":"With RAG, your proprietary data stays within your secured database environment, allowing for strict access control;","section_id":"llms-3#slide-18"}
+{"question":"Why can a long chat through a model API become expensive?","answer":"You start using a 128k context model on a platform like OpenRouter, and you don’t realize that with every new interaction, your entire chat history is being resent to the API.","section_id":"llms-3#slide-34"}
+{"question":"Why does chunking matter so much in RAG?","answer":"Chunking is the highest-leverage RAG decision — it decides what retrieval can even find","section_id":"llms-3#slide-45"}
+{"question":"Is it better to chunk by size or by structure?","answer":"Structure-aware chunking beats size-based chunking — headings and code boundaries are free metadata","section_id":"llms-3#slide-45"}
+{"question":"How do you find the best chunk size?","answer":"Benchmark your own corpus — the \"best\" chunk size is the one your eval set says is best","section_id":"llms-3#slide-45"}
+{"question":"Why can you never turn MI into MU?","answer":"Thus, the goal of MU with zero I cannot be achieved because 0 is divisible by 3.","section_id":"llms-6#slide-38"}
+{"question":"How does data versioning help you explain a model's behaviour later?","answer":"√ Link model to specific data version","section_id":"mlops#slide-26"}
+{"question":"What is a common mistake when you package a model?","answer":"Saving only the model, forgetting the preprocessing steps!","section_id":"mlops#slide-36"}
+{"question":"How does FastAPI check the data in a request?","answer":"√ Data validation with Pydantic","section_id":"mlops#slide-40"}
+{"question":"What is the difference between a path parameter and a query parameter?","answer":"GET /items/{item_id}?q={some_query}: item_id is a path parameter, q is a query parameter","section_id":"mlops#slide-43"}
+{"question":"How does a container behave on different machines?","answer":"√ Runs the same everywhere","section_id":"mlops#slide-45"}
+{"question":"In which order should a Dockerfile copy files so that Docker can reuse its layers?","answer":"Copy requirements first, then code","section_id":"mlops#slide-48"}
+{"question":"What is a docstring?","answer":"• A docstring is a string literal placed inside source code to document a module, class, function, or method","section_id":"mlops#slide-54"}
