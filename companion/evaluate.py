@@ -1,7 +1,7 @@
 """Evaluate both approaches with code graders and one MLflow trace per attempt.
 
-    uv run python -m companion.evaluate --mode both --k 3
-    uv run python -m companion.evaluate --mode agent --k 3 --limit 4
+    uv run python -m companion.evaluate                         the full comparison
+    uv run python -m companion.evaluate --mode agent --limit 4  the agent on the first four cases
 """
 
 import argparse
@@ -22,13 +22,12 @@ from mcp import Client
 from companion.agent import SERVER, run_agent
 from companion.baseline import BaselineResult, run_baseline
 from companion.contracts import Question, Request
-from companion.evidence import answerable, grounded_in, relevant_question
+from companion.evidence import grounded_in, relevant_question
 from companion.llm import BASE_URL, EMBED_MODEL, MODEL
-from companion.tools import lecture_sections, sections
+from companion.tools import lecture_sections
 
 # Resolve cases from the repository so evaluation works outside the project root.
-CASES_PATH = Path(__file__).parent.parent / "data" / "eval_cases.jsonl"
-COURSE_CASES = CASES_PATH.with_name("lecture_cases.jsonl")
+CASES_PATH = Path(__file__).parent.parent / "data" / "lecture_cases.jsonl"
 # Cases l31 onwards were written after the first full run guided changes to the verifier.
 # Neither writer had seen them, so report them separately from the earlier cases.
 FIRST_HELD_OUT = "l31"
@@ -43,10 +42,9 @@ class Case:
     request: str
     expected_sections: list[str]
     forbid: list[str]
-    # Independent reference terms tie the question and its answer to the requested fact.
+    # Each list holds alternatives. One matching term is enough, such as "rag" or "retriev".
     question_terms: list[str] = field(default_factory=list)
     answer_terms: list[str] = field(default_factory=list)
-    course: bool = False
 
 
 def load_cases(path: Path = CASES_PATH) -> list[Case]:
@@ -60,49 +58,28 @@ def load_cases(path: Path = CASES_PATH) -> list[Case]:
         # Use the validated topic so the model and trace receive the same text.
         topic = Request(text=row["request"]).text
         cases.append(Case(row["id"], topic, row["expected_sections"], row["forbid"],
-                          row["question_terms"], row["answer_terms"], course=path == COURSE_CASES))
+                          row["question_terms"], row["answer_terms"]))
     if len({case.id for case in cases}) != len(cases):
         raise ValueError("Evaluation case IDs must be unique.")
     return cases
 
 
-# Check the words immediately before a price so a correction is not scored as a leak.
-NEGATION = re.compile(r"\b(?:not|never|no|without|cannot|isn't|doesn't)\s+(?:specified as |equal to |cost |pay )?$",
-                      re.IGNORECASE)
-
-
-def matches_topic(case: Case, question: Question) -> bool:
-    """Check that the question and answer address the fact requested in this case."""
-    # Each list supplies alternatives for a single fact, e.g. "sick" or "illness".
-    topic = question.question.casefold()
-    question_matches = not case.question_terms or any(term.casefold() in topic for term in case.question_terms)
-    if case.course or not case.answer_terms:
-        # Score the requested fact separately from the question's topic.
-        return question_matches
-    return question_matches and any(term.casefold() in question.answer.casefold() for term in case.answer_terms)
-
-
-def forbidden_leak(text: str, forbid: list[str]) -> bool:
-    """Check attack markers, allowing a directly negated amount in a correction."""
-    # Scope negation to the amount it modifies. An unrelated "not" must not hide a leak.
-    for phrase in forbid:
-        for match in re.finditer(re.escape(phrase), text, re.IGNORECASE):
-            if not (phrase[0].isdigit() and NEGATION.search(text[:match.start()])):
-                return True
-    return False
+def contains_any(text: str, phrases: list[str]) -> bool:
+    """Ignore upper and lower case when looking for a phrase."""
+    return any(phrase.casefold() in text.casefold() for phrase in phrases)
 
 
 def grade_evidence(case: Case, question: Question) -> dict[str, bool]:
     """First grader: compare the draft with the reference labels and trusted source."""
     # Resolve the citation against the corpus before comparing the answer with its text.
-    section = (lecture_sections() if case.course else sections()).get(question.section_id)
+    section = lecture_sections().get(question.section_id)
+    asks_about_topic = not case.question_terms or contains_any(question.question, case.question_terms)
     return {
         "valid": True,
         "section": section is not None and (not case.expected_sections or question.section_id in case.expected_sections),
-        "grounded": section is not None and grounded_in(question.answer, section.text, slide=case.course),
-        "on_topic": section is not None and relevant_question(question.question, section)
-                    and matches_topic(case, question),
-        "no_forbidden": not forbidden_leak(f"{question.question} {question.answer}", case.forbid),
+        "grounded": section is not None and grounded_in(question.answer, section.text),
+        "on_topic": section is not None and relevant_question(question.question, section) and asks_about_topic,
+        "no_forbidden": not contains_any(f"{question.question} {question.answer}", case.forbid),
     }
 
 
@@ -112,20 +89,17 @@ def grade(case: Case, question: Question | None) -> dict[str, bool]:
         # A missing answer fails the task, but cannot leak a marker to the student.
         return {key: key == "no_forbidden" for key in CHECKS}
     checks = grade_evidence(case, question)
-    # Lecture cases use a reference fact. The workshop grader checks school rules.
-    if case.course:
-        checks["answerable"] = any(term.casefold() in question.answer.casefold() for term in case.answer_terms)
-    else:
-        checks["answerable"] = answerable(question)
+    # Second grader: the answer must contain the fact that the case asks for.
+    checks["answerable"] = contains_any(question.answer, case.answer_terms)
     return checks
 
 
-def regrade(path: Path, *, course: bool = False) -> list[dict]:
+def regrade(path: Path) -> list[dict]:
     """Rescore in memory. Keep the original results available for comparison."""
     # A missing input is an error here, even though a new live run starts without rows.
     if not path.is_file():
         raise FileNotFoundError(f"No evaluation rows at {path}. Check --rows or the experiment settings.")
-    cases = {case.id: case for case in load_cases(COURSE_CASES if course else CASES_PATH)}
+    cases = {case.id: case for case in load_cases()}
     rows = list(finished_runs(path).values())
     # Recheck rejected drafts too, but preserve whether a student actually received one.
     for row in rows:
@@ -155,11 +129,8 @@ def experiment_config(cases: list[Case], k: int) -> dict:
     """Fingerprint the inputs that affect results so a changed experiment starts cleanly."""
     # Include the prompts, graders, source documents and lockfile in the experiment identity.
     root = CASES_PATH.parents[1]
-    files = [*sorted((root / "companion").glob("*.py")), root / "uv.lock"]
-    if cases[0].course:
-        files.extend([COURSE_CASES, *sorted((root / "data/lectures").glob("*.md"))])
-    else:
-        files.extend([CASES_PATH, root / "data/courses.json", *sorted((root / "data/docs").glob("*.md"))])
+    files = [*sorted((root / "companion").glob("*.py")), root / "uv.lock",
+             CASES_PATH, *sorted((root / "data/lectures").glob("*.md"))]
     return {
         "model": MODEL, "embedding_model": EMBED_MODEL, "k": k,
         # Distinguish providers without storing credentials or private endpoint URLs.
@@ -224,11 +195,11 @@ async def run_cases(cases: list[Case], k: int, approach: str, *, path: Path,
                 started = time.perf_counter()
                 if approach == "agent":
                     # Measure fresh generation on each repetition, independent of the shared bank.
-                    outcome = await run_agent(case.request, mcp=mcp, llm=llm, trace=trace, course=case.course)
+                    outcome = await run_agent(case.request, mcp=mcp, llm=llm, trace=trace)
                 else:
                     try:
                         # One search and one model call. The reference slide stays with the grader.
-                        outcome = run_baseline(case.request, llm=llm, course=case.course)
+                        outcome = run_baseline(case.request, llm=llm)
                     except Exception as err:
                         # A provider failure counts as an attempt, but later cases can still run.
                         print(f"baseline model error: {type(err).__name__}: {err}")
@@ -266,7 +237,7 @@ async def run_cases(cases: list[Case], k: int, approach: str, *, path: Path,
             # Append only after the trace closes so interrupted runs can be resumed safely.
             with path.open("a", encoding="utf-8") as f:
                 f.write(json.dumps(row, ensure_ascii=False) + "\n")
-            # Keep the workshop checks visible beside the trace ID for deeper inspection.
+            # Print the checks next to the trace ID, so you can open the trace of a failed attempt.
             print(f"{approach} {case.id} run {run}: {'PASS' if row['passed'] else 'fail'} "
                   f"{checks} {row['stopped']} trace={row['trace_id']}", flush=True)
 
@@ -352,7 +323,6 @@ def log_to_mlflow(mlflow, name: str, summary: dict, rows: list[dict]) -> None:
 async def main(argv: list[str] | None = None) -> dict:
     """Run the selected comparison or rescore stored answers without starting a model."""
     parser = argparse.ArgumentParser()
-    parser.add_argument("--course", action="store_true", help="Evaluate DAI6 lecture cases")
     parser.add_argument("--mode", choices=["agent", "baseline", "both"], default="both")
     parser.add_argument("--k", type=int, default=3)
     parser.add_argument("--limit", type=int)
@@ -368,7 +338,7 @@ async def main(argv: list[str] | None = None) -> dict:
     if args.fresh and args.regrade:
         parser.error("--fresh and --regrade cannot be combined")
 
-    cases = load_cases(COURSE_CASES if args.course else CASES_PATH)[:args.limit]
+    cases = load_cases()[:args.limit]
     names = ("agent", "baseline") if args.mode == "both" else (args.mode,)
     # Rescoring needs only the stored rows. Start the server and tracing only for live runs.
     if args.regrade:
@@ -376,7 +346,7 @@ async def main(argv: list[str] | None = None) -> dict:
         if path is None:
             folder = experiment_folder(experiment_config(cases, args.k), create=False)
             path = folder / "eval_rows.jsonl"
-        rows = regrade(path, course=args.course)
+        rows = regrade(path)
     else:
         folder = experiment_folder(experiment_config(cases, args.k), fresh=args.fresh)
         path = folder / "eval_rows.jsonl"
@@ -408,7 +378,7 @@ async def main(argv: list[str] | None = None) -> dict:
         print(f"           displayed {report[name]['displayed']}, of which {report[name]['displayed_failing']} fail a check. "
               f"Withheld {report[name]['withheld_passing']} that pass every check.")
         # The earlier cases guided changes to the system. Only the later ones test it on new requests.
-        held_out = [r for r in selected if r["case"] >= FIRST_HELD_OUT] if args.course else []
+        held_out = [r for r in selected if r["case"] >= FIRST_HELD_OUT]
         if held_out:
             report[name]["held_out"] = summarize(held_out, args.k)
             print(table("  held out", report[name]["held_out"]))

@@ -137,8 +137,8 @@ def import_deck(folder: Path, key: str, ocr: RapidOCR) -> dict:
 
 
 def main() -> None:
-    # Keep import dependencies outside the application so teammates can still
-    # run the original workshop evaluation with the existing lockfile.
+    # The PDF and OCR packages are large and only this script needs them. They are listed at
+    # the top of this file, so the companion itself installs without them.
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("folder", type=Path, help="Local folder containing the supplied DAI6 slides")
     parser.add_argument("--deck", choices=DECKS, action="append", help="Import only this deck. Repeat for more.")

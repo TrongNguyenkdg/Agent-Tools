@@ -19,7 +19,7 @@ __pycache__/
 .coverage
 htmlcov/
 
-# Share the reviewed lecture Markdown and the two prebuilt indices.
+# Share the reviewed lecture Markdown and the prebuilt search index.
 # Keep original slide exports and interrupted imports outside Git.
 /slides/
 *.odp

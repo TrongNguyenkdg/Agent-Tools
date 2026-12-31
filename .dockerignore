@@ -1,26 +1,7 @@
-.env
-.venv
-.pytest_cache
-.embeddings.json
-mlflow.db
-eval_results.json
-__pycache__
-.git
-# Exclude local evaluation data and student documents from the distributable image.
-data/lectures/
-data/question_bank.jsonl
-data/lecture_cases.jsonl
-data/judge_sample.jsonl
-data/judge_labels.csv
-.lecture-embeddings.json
-*.odp
-*.pdf
-*.docx
-eval_rows*.jsonl
-mlruns/
-mlartifacts/
-runs/
-smoke-results/
-docs/
-tests/
-.idea/
+# Docker may only see the files listed here. Everything else stays out of the image:
+# .env, saved results, and the lecture slides, which we may not hand out.
+*
+!pyproject.toml
+!uv.lock
+!companion/
+**/__pycache__

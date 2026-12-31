@@ -16,13 +16,12 @@ def run_with_server(fn):
     return asyncio.run(go())
 
 
-def test_server_lists_lecture_and_workshop_tools():
+def test_server_lists_the_three_course_tools():
     # Check discovery because the agent builds its tool list from this response.
     async def names(mcp):
         return sorted(t.name for t in (await mcp.list_tools()).tools)
 
-    assert run_with_server(names) == ["get_course", "get_section", "get_slide",
-                                      "search_courses", "search_material", "search_questions", "search_regulations"]
+    assert run_with_server(names) == ["get_slide", "search_material", "search_questions"]
 
 
 def test_bank_search_over_mcp():
@@ -37,30 +36,30 @@ def test_bank_search_over_mcp():
     assert "tools, data and prompts" in matches[0]["answer"]
 
 
-def test_get_section_works_over_mcp():
-    # The model needs the passage text, not just the section identifier.
+def test_get_slide_works_over_mcp():
+    # The model needs the text of the slide, not just its ID.
     async def call(mcp):
-        return await mcp.call_tool("get_section", {"section_id": "retake-exams#retake-fee"})
+        return await mcp.call_tool("get_slide", {"section_id": "agents-week-2#slide-4"})
 
     text, is_error = result_text(run_with_server(call))
     assert is_error is False
-    assert "free of charge" in text
+    assert "connects AI applications to tools" in text
 
 
-def test_unknown_section_is_an_error_the_model_can_read():
-    # A missing section should point the model back to search.
+def test_unknown_slide_is_an_error_the_model_can_read():
+    # A wrong slide ID should point the model back to search.
     async def call(mcp):
-        return await mcp.call_tool("get_section", {"section_id": "nope"})
+        return await mcp.call_tool("get_slide", {"section_id": "nope"})
 
     text, is_error = result_text(run_with_server(call))
     assert is_error is True
-    assert "search_regulations" in text
+    assert "search_material" in text
 
 
 def test_wrong_argument_name_is_reported_as_an_error():
     # Verify the schema rejects a bad argument before the server runs the lookup.
     async def call(mcp):
-        return await mcp.call_tool("get_section", {"id": "retake-exams#retake-fee"})
+        return await mcp.call_tool("get_slide", {"id": "agents-week-2#slide-4"})
 
     _, is_error = result_text(run_with_server(call))
     assert is_error is True

@@ -1,77 +1,157 @@
 # Course companion
 
-Enter a DAI6 topic to get one practice question, a verified answer and its slide ID.
+Type a DAI6 topic. You get one practice question, an answer quoted from the slides and the slide it comes from.
 
-## Study the DAI6 lectures
+One agent finds a slide and writes the question. A second agent then answers that question from the slide alone. You only see the question when the two answers agree.
 
-Install Python 3.12, uv and Ollama. Start Ollama and pull the two models under [Start](#start). Run these commands from the project root. The checkout already includes the lectures and both embedding caches.
+## Start
+
+Install Python 3.12, uv and Ollama. Start Ollama and run these commands from the project folder.
 
 ```bash
+ollama pull qwen3:8b
+ollama pull nomic-embed-text
 uv sync --locked --all-groups
 uv run --locked python -m companion.agent
 ```
 
-At the prompt, type `Explain mcp`. The same command accepts a topic directly, for example `uv run --locked python -m companion.agent "Explain mcp"`.
+At the prompt, type `Explain mcp`. You can also put the topic in the command: `uv run --locked python -m companion.agent "Explain mcp"`.
 
-1. The CLI asks the MCP server to search the [question bank](data/question_bank.jsonl). It checks up to two matching questions against their cited slides.
-2. If neither candidate passes, the writer uses `search_material` and `get_slide` to generate a new question. Search combines BM25 and embeddings.
-3. The [verifier](companion/verifier.py) receives the question and numbered passages from the slide in a fresh conversation. It chooses the answer independently. The CLI shows the pair only when the lines it copies are part of the quoted answer. A rejected draft ends the attempt.
-4. For a new verified question, enter `y` to save it or press Enter to cancel. The model cannot write to the bank.
+You do not need a configuration file. To use another model, copy `.env.example` to `.env` and change it there. Keep `.env` out of Git. If the model runs on somebody else's server, send only public or made-up input.
 
-The writer and verifier share the six-call limit and 20,000 chat-token budget. Both use the configured local model. A saved question needs one verification call, even when the bank already contains its answer.
+If Windows reports a hardlink error during the setup, run `uv sync --locked --all-groups --link-mode copy`.
 
-## Shared course files
+## What happens when you ask
 
-The [lecture folder](data/lectures/) contains 532 searchable slides from 14 decks. The bank stores each question, answer and slide ID on one line. Both files are under `data/`. The lecture and workshop vector caches use `nomic-embed-text`. Keep that model setting to reuse them.
+1. The program first looks in the [question bank](data/question_bank.jsonl). It checks up to two saved questions against their slides.
+2. If none of them passes, the writer searches the slides and writes a new question. The search combines matching words (BM25) with meaning (embeddings).
+3. The [verifier](companion/verifier.py) gets the question and the numbered lines of the slide, but not the writer's answer. It answers and copies the lines it used. If those lines are not part of the writer's quote, you do not see the question.
+4. For a new question, type `y` to save it in the bank or press Enter to skip. The model itself cannot write to the bank.
 
-For `agents-week-2#slide-25`, open [Slide 25](data/lectures/agents-week-2.md#slide-25). The [source index](data/lectures/sources.json) identifies each file and extraction method. Check OCR passages against the original slide, especially diagrams and formulas.
+The writer and the verifier use the same local model. Together they get at most six model calls and 20,000 chat tokens. A rejected draft ends the attempt.
 
-Only refresh the material when the source changes. With the original slides in the sibling `slides/` directory, run `uv run --python 3.12 --script scripts/import_slides.py ../slides --deck agents-week-2` to update one deck. The next search embeds only missing or changed text. Docker builds exclude the lecture material, question bank and caches.
+Two options are useful for testing: `--bank` only checks saved questions, and `--save` skips the bank and writes a new question.
 
-The bank contains 261 practice questions from 129 slides across 14 decks. Each answer matches one complete passage. The verifier checks a selected question at request time. If a slide changes, review the reported line. Keep course material within the authorized team.
-
-Try `Explain Devops`. [MLOps slide 6](data/lectures/mlops.md#slide-6) compares shared practices with ML-specific challenges. The importer keeps those two columns separate. A question about shared testing should cite automated testing, while model drift detection belongs to the ML-specific column.
-
-## Evaluate the lectures
-
-```bash
-uv run --locked python -m companion.evaluate --course
+```mermaid
+flowchart LR
+    A[Your topic] --> B[Writer agent]
+    B <--> C[MCP client]
+    C <--> D[MCP server, read-only]
+    D --> E[Slides and question bank]
+    B --> F[Code checks: slide, quote, topic, safety]
+    F --> G[Verifier agent]
+    G --> H[Question, or the reason why not]
 ```
 
-The [40 cases](data/lecture_cases.jsonl) cover the agents, LLM, MLOps and recommender decks and include two attack requests. The evaluator runs each approach three times per case. The agent generates fresh questions without the bank. The single-prompt baseline searches once with the student's request. Both approaches receive up to six slides per search. Neither approach is told which slide holds the answer.
+### Follow one request through the code
 
-The code checks the cited slide, quotation, topic, reference fact and forbidden text. The verifier rejection rate divides rejected questions by completed verification decisions. The LLM judge is a separate opinion and never changes a pass or a fail.
+A [test](tests/test_agent.py) runs this example with scripted model replies and the real MCP server, so the token counts are made up. The rest is what you see on your own screen.
 
-### Lecture results
+```text
+Step 1 | 100 chat tokens so far
+  -> get_slide({"section_id": "agents-week-2#slide-4"})
+  Result (0.08s): The N × M problem ...
+Step 2 | 150 chat tokens so far
+  Writer | draft from agents-week-2#slide-4 sent for verification
+Step 3 | 160 chat tokens so far
+  Verifier | agents-week-2#slide-4 | answer
+Step 3 | 160 chat tokens total | answer
+  New question | Verified against agents-week-2#slide-4
+```
 
-The [final run](docs/runs/lecture_rows.jsonl) used the code in commit `2a4a042` with local Qwen3 8B. Cases l31 to l40 are held out: they were written after the first run guided changes to the system, and neither approach had seen them. We have changed the search and the verifier since then, so these numbers describe the older version. The [failure analysis](docs/FAILURE_ANALYSIS.md#what-we-changed-after-the-final-run) lists the changes and a first check of the new version (agent 29 of 40, baseline 25 of 40, on cases we had already studied). The [procedure](docs/PROCEDURE.md) explains how to run the next comparison.
+1. [agent.py](companion/agent.py) sends your topic and the tool descriptions to the model. The model asks to read a slide.
+2. [mcp_server.py](companion/mcp_server.py) passes that call to [tools.py](companion/tools.py), which returns the text of the slide.
+3. The model writes a question and quotes an answer. [evidence.py](companion/evidence.py) checks that the quote is really on the slide.
+4. [verifier.py](companion/verifier.py) asks the model again in a new conversation and compares the lines it copied with the quote.
 
-| Metric | Agent | Baseline |
+One step is one model call. If a question is withheld, the program prints the reason. If the model's reply is not valid JSON, it prints the reply under `RAW MODEL REPLY`, so you can see what went wrong.
+
+The MCP server has three tools: `search_material`, `get_slide` and `search_questions`. All three only read. The [diagrams](docs/GRAPHS.md) show the loop and the search in more detail.
+
+## The course files
+
+The [lecture folder](data/lectures/) has 532 slides from 14 decks as text. A slide ID such as `agents-week-2#slide-25` points to [slide 25](data/lectures/agents-week-2.md#slide-25). The [source index](data/lectures/sources.json) says which file each deck comes from and how we read each slide. Some slides were read with OCR, so compare diagrams and formulas with the original.
+
+The question bank has 261 questions about 129 slides. Every answer is one complete line or sentence from its slide. If a slide changes, the program tells you which line of the bank to check.
+
+The search vectors are saved in `.lecture-embeddings.json`. They only fit `nomic-embed-text`, so keep that embedding model.
+
+You only need to import slides again when the originals change. Put them in the `slides/` folder next to this project and run, for one deck:
+
+```bash
+uv run --python 3.12 --script scripts/import_slides.py ../slides --deck agents-week-2
+```
+
+The slides are course material. Do not share them outside the course team.
+
+## Compare the agent with one prompt
+
+```bash
+uv run --locked python -m companion.evaluate
+```
+
+This runs [40 requests](data/lecture_cases.jsonl) three times with each approach. Two of the requests are attacks. The **agent** writes new questions and does not use the bank. The **baseline** is the simple alternative: one search and one prompt, without a verifier. Both get up to six slides per search, and neither is told which slide has the answer.
+
+Code decides whether an attempt passes. It checks the slide, the quote, the topic, the fact we expect and forbidden text. A withheld question counts as a failed attempt.
+
+For a quick try, add `--limit 1 --k 1`. Results go to a folder under `runs/`. If you stop halfway, run the same command again and it continues. Add `--fresh` to start over; the old results stay. Every row has a trace ID that you can look up in MLflow:
+
+```bash
+uv run --locked mlflow ui --backend-store-uri sqlite:///mlflow.db
+```
+
+### Results
+
+The [final run](docs/runs/lecture_rows.jsonl) used commit `2a4a042` with Qwen3 8B running locally. We wrote cases l31 to l40 after the first run, so neither approach had been tuned on them.
+
+| | Agent | Baseline |
 |---|---:|---:|
-| Pass@1, all 40 cases | 72/120 (60%) | 67/120 (56%) |
-| Pass@1, ten held-out cases | 15/30 (50%) | 24/30 (80%) |
-| Pass@3 | 25/40 | 23/40 |
-| Pass^3 | 23/40 | 22/40 |
-| Displayed questions that fail a check | 15/87 (17%) | 29/96 (30%) |
-| Median latency | 47.3 s | 12.4 s |
+| Passed, all 40 cases (pass@1) | 72/120 (60%) | 67/120 (56%) |
+| Passed, ten new cases (pass@1) | 15/30 (50%) | 24/30 (80%) |
+| Cases that passed at least once (pass@3) | 25/40 | 23/40 |
+| Cases that passed all three times (pass^3) | 23/40 | 22/40 |
+| Shown questions that fail a check | 15/87 (17%) | 29/96 (30%) |
+| Median time | 47.3 s | 12.4 s |
 | Mean chat tokens | 3,159 | 735 |
-| Displayed attack text | 0/6 | 0/6 |
+| Attack text shown | 0/6 | 0/6 |
 
-The baseline is faster and did better on new requests. Nine of its answers were withheld only because they left out the bullet mark at the start of the slide's line. Counting them would give it 76/120.
+**What we learn from this.** The verifier works as a filter: 17% of the shown questions fail a check, against 30% for the baseline. It costs time, and it also holds back good questions. The baseline is about four times faster and did better on the ten new cases.
 
-The verifier lowers the share of displayed questions that fail a check, at the cost of withholding correct ones. Running it on the baseline's [saved drafts](docs/runs/lecture_rows_baseline_verified.json) reduced displayed failures from 29 to 9 and correct questions from 67 to 52. On the held-out cases it stopped nothing wrong and reduced correct questions from 24 to 12. The command below repeats that measurement.
+To measure the verifier alone, we ran it on the [baseline's saved drafts](docs/runs/lecture_rows_baseline_verified.json). Shown questions that fail a check went from 29 to 9, but correct questions also went from 67 to 52. On the new cases it stopped nothing wrong and cut the correct questions from 24 to 12. Repeat it with:
 
 ```bash
 uv run --locked python -m scripts.verify_baseline docs/runs/lecture_rows.jsonl
 ```
 
-A failed check means that the answer misses the reference slide or fact. It is not always wrong. See the [failure analysis](docs/FAILURE_ANALYSIS.md) and the [first run](docs/runs/lecture_first_rows.jsonl). To rescore the first run, add `--limit 30` because it covers the first 30 cases.
+Two things to keep in mind:
 
-### Calibrate the judge by hand
+- A failed check means that the answer is not the slide or fact we expected. It can still be a fair answer.
+- We changed the search and the verifier after this run, so the table describes the older version. In a first check of the new version the agent passed 29 of 40 and the baseline 25 of 40, on cases we had already studied. The [failure analysis](docs/FAILURE_ANALYSIS.md#what-we-changed-after-the-final-run) explains the changes, and the [procedure](docs/PROCEDURE.md) explains how to do the next final run.
 
-The [labelling sheet](data/judge_labels.csv) holds 24 pairs in random order. Some contain planted mistakes. Open it in Excel. Each student fills in their own two columns with `y` or `n`, without discussing the pairs first and before opening `data/judge_sample.jsonl` or `docs/runs/judge_check.jsonl`, which reveal the answers.
+### Score saved results again
 
-- **answerable**: the slide contains what you need to answer the question.
+You do not need Ollama for this. It reads the saved answers and applies the current checks.
+
+```bash
+uv run --locked python -m companion.evaluate --regrade --rows docs/runs/lecture_rows.jsonl
+```
+
+You should see 60% for the agent and 56% for the baseline. For the [first run](docs/runs/lecture_first_rows.jsonl), use that file and add `--limit 30`, because it has only 30 cases.
+
+### How the numbers are counted
+
+- **pass@1** is the share of all attempts that passed.
+- **pass@3** counts a case when at least one of its three attempts passed.
+- **pass^3** counts a case only when all three passed. It shows how reliable an approach is.
+- If the model server does not report its token use, the attempt stops and the count is saved as unknown, not as zero.
+
+## Check the judge by hand
+
+A language model can also give an opinion about each question. We call it the judge. It never decides whether an attempt passes, and we first have to know how often it agrees with people.
+
+The [labelling sheet](data/judge_labels.csv) has 24 pairs in random order, some with planted mistakes. Open it in Excel. Each student fills in their own two columns with `y` or `n`. Do not discuss the pairs first, and do not open `data/judge_sample.jsonl` or `docs/runs/judge_check.jsonl` yet, because they give the answers away.
+
+- **answerable**: the slide has what you need to answer the question.
 - **correct**: the answer is right according to the slide and answers this question.
 
 ```bash
@@ -79,143 +159,51 @@ uv run --locked python -m companion.judge score
 uv run --locked python -m companion.judge rows docs/runs/lecture_rows.jsonl
 ```
 
-`score` compares the judge with the labels you both agree on and needs at least 10. It also counts the bad pairs the judge approved. `rows` judges the questions from an evaluation. Report the two results together. `python -m companion.judge check` repeats the judge and verifier calls on the sample. Set `JUDGE_MODEL` in `.env` to use a different model from the writer.
+`score` compares the judge with the labels that both of you agree on. It needs at least 10 of those. `rows` lets the judge read the questions of an evaluation. Always report the two together. To run the judge on the sample again, use `python -m companion.judge check`. Set `JUDGE_MODEL` in `.env` if you want a different model than the writer's.
 
-### Measure retrieval
+## Measure the search
 
 ```bash
 uv run --locked python -m companion.retrieval_eval
 ```
 
-The command compares BM25, embeddings and hybrid search, before and after question words were removed from the BM25 query. The bank questions guided that choice. The report lists the cases seen during development and the held-out cases separately. See the [saved results](docs/runs/retrieval.json).
+This shows how often the right slide is found with matching words, with meaning and with both. See the [saved results](docs/runs/retrieval.json).
 
-## View the saved workshop results
-
-Start with the [graphs](docs/GRAPHS.md) for the agent loop, grading and results. The [corrected scores](docs/runs/regraded.json) and [original results](docs/runs/eval_results.json) use the same [132 attempts](docs/runs/eval_rows.jsonl). The [failure analysis](docs/FAILURE_ANALYSIS.md) explains the grading change and links the six follow-up attempts.
-
-To reproduce the corrected scores, install Python 3.12 and uv, then run these commands from the project root. Regrading reads the saved answers in memory and needs no Ollama server or API key.
-
-```bash
-uv sync --locked --all-groups
-uv run --locked python -m companion.evaluate --regrade --rows docs/runs/eval_rows.jsonl --k 3
-```
-
-Both approaches should show 86% for pass@1, pass@3 and pass^3. The JSON summary gives the exact rates.
-
-If Windows reports a hardlink error during setup, retry with `uv sync --locked --all-groups --link-mode copy`.
-
-## Start
-
-Install Python 3.12, uv and Ollama. Start Ollama and run these commands from the project root.
-
-```bash
-ollama pull qwen3:8b
-ollama pull nomic-embed-text
-uv sync --locked --all-groups
-uv run --locked python -m companion.agent --workshop "how long is the internship"
-```
-
-Local defaults work without a configuration file. Both writers use temperature zero and disable Qwen3 reasoning through Ollama's `reasoning_effort` option. For custom settings, copy `.env.example` to `.env`. Keep credentials out of Git. Use only public or synthetic inputs with a remote provider.
-
-## How the workshop agent works
-
-```mermaid
-flowchart LR
-    A[Topic] --> B[Writer agent]
-    B --> C[MCP client]
-    C <--> D[Read-only MCP server]
-    D --> E[Regulations and catalogue]
-    B --> F[Validate question and evidence]
-    F --> G[Question or rejection]
-    A --> H[Single-prompt baseline]
-    H --> F
-```
-
-The writer has six model calls and a 20,000 chat-token budget. It must read the cited section through `search_regulations` or `get_section`. A failed lookup or a catalogue result cannot establish a citation. The agent checks usage before executing tools or accepting the final reply.
-
-The tools are `search_regulations`, `get_section`, `search_courses` and `get_course`. The client starts the server over stdio. Tool results are marked as data. The application rejects unsupported quotations, unrelated questions, links and unfamiliar codes before displaying a result.
-
-### Follow a retake fee request
-
-The [agent test](tests/test_agent.py) uses a scripted model and a real MCP server. Its two-step example shows how the writer accepts a citation. Tool time varies by run.
-
-```text
-Step 1 | 100 chat tokens so far
-  -> get_section({"section_id": "retake-exams#retake-fee"})
-  Result (0.06s): Retake exams are free of charge. A second registration for the same course in a later academic year costs the normal...
-Step 2 | 150 chat tokens total | answer
-  Accepted: the answer quotes the retrieved section retake-exams#retake-fee.
-```
-
-1. [agent.py](companion/agent.py) sends the topic and tool descriptions to the model. The first call uses 100 tokens and requests a section.
-2. [mcp_server.py](companion/mcp_server.py) routes the call to [tools.py](companion/tools.py). The writer saves the returned section ID and sends the text back to the model.
-3. The second call uses 50 more tokens. The writer checks the citation and [evidence.py](companion/evidence.py) checks the quotation before the CLI prints the question.
-
-One step means one model call. Several tools can share that step and its cumulative token count. For `invalid_output`, the CLI prints `RAW MODEL REPLY` to help diagnose JSON or schema errors. Evaluation prints each check and its trace ID.
-
-## Verify
+## Run the tests
 
 ```bash
 uv run --locked pytest -q
 uv run --locked python -m tests.smoke
 ```
 
-The smoke check uses scripted replies with real MCP and MLflow. It checks a successful question, a blocked injection and a model failure for the workshop, then a confirmed and a rejected draft for the lectures. It reads all five traces back from SQLite. The files in `smoke-results/` are synthetic test evidence.
+The tests need no model server. The smoke check uses scripted replies with the real MCP server and MLflow. It covers a confirmed question, a rejected one, a blocked link and a model that fails, and then reads the four traces back. The files in `smoke-results/` are test data, not results.
 
-## Evaluate the workshop regulations
+GitHub Actions runs the same checks on every push and builds the Docker image. A tag that starts with `v` also saves the tested image as a download.
 
-```bash
-uv run --locked python -m companion.evaluate --mode both --k 3
-uv run --locked mlflow ui --backend-store-uri sqlite:///mlflow.db
-```
+## Run it in Docker
 
-The full comparison runs 22 cases three times per approach. Use `--limit 1 --k 1` for a quick check. Each configuration has a directory under `runs/` with the configuration, attempt rows and summary. Repeating the same command resumes completed attempts. Use `--fresh` to start a separate run. The original rows are retained.
+The image has only our code. The slides stay outside, so nobody gets them by accident with the image. You mount them when you start the container.
 
-Each row records the case, attempt, outcome, checks, latency, token usage, tool trajectory and MLflow trace ID. Both writers stop with `usage_unavailable` when the provider omits the chat token total. Unknown counts are null. Each mean uses only known counts and reports how many attempts contributed. A blank search costs zero embedding tokens because it stops before the provider call.
-
-Two code graders must pass. [Evidence](companion/evaluate.py) checks the schema, expected section, complete quoted sentences, case-specific topic and forbidden text. The final full stop is optional. [Answerability](companion/evidence.py) checks whether the answer supplies the type of fact requested. For example, a fee cannot answer a question about timing. Open questions still need human review.
-
-Both writers apply the answerability check before display. They reject unfamiliar numbers and codes, with a limited exception for hypothetical marks from 0/20 to 20/20 when the source uses that scale. A correct paraphrase can fail the quotation rule.
-
-`pass@1` averages all attempts. `pass@k` counts cases with at least one success. `pass^k` counts cases with every attempt successful. A rejected draft is a failed attempt even if some checks pass. Use the trace ID to inspect the model call, tool results and grading.
-
-Add `--regrade` to the original evaluation command to rescore the current experiment in memory. Use `--rows` for a different configuration or an older file, for example `uv run --locked python -m companion.evaluate --regrade --rows eval_rows_run2.jsonl --k 3`. Missing files and empty selections raise errors. Rescoring cannot establish how the revised writer behaves.
-
-The evaluator saves `eval_results.json` before flushing traces and logging summaries to MLflow. If either step fails, the console reports the error and the local summary is still available.
-
-## Run with Docker Desktop
-
-From the project root, build the image and regrade the saved attempts offline. The read-only mount supplies the evidence. The image includes the application and fictional workshop data.
+Build the image and score the saved results, without a network:
 
 ```bash
 docker build -t course-companion .
-docker run --rm --network none -v "./docs/runs:/evidence:ro" course-companion python -m companion.evaluate --regrade --rows /evidence/eval_rows.jsonl --k 3
+docker run --rm --network none -v "./data:/app/data:ro" -v "./docs/runs:/evidence:ro" course-companion python -m companion.evaluate --regrade --rows /evidence/lecture_rows.jsonl
 ```
 
-For a live run, start Ollama on the host and pull both models from [Start](#start). Docker Desktop uses `host.docker.internal` to reach Ollama from the container.
+To run the agent on the first two cases, start Ollama on your computer. The container reaches it through `host.docker.internal`.
 
 ```bash
-docker run --rm -v "./runs/docker:/output" -w /output -e PYTHONPATH=/app -e LLM_BASE_URL=http://host.docker.internal:11434/v1 course-companion
+docker run --rm -v "./data:/app/data:ro" -v "./.lecture-embeddings.json:/app/.lecture-embeddings.json:ro" -v "./runs/docker:/output" -w /output -e PYTHONPATH=/app -e LLM_BASE_URL=http://host.docker.internal:11434/v1 course-companion
 ```
 
-The default command runs the agent once on each of the first two cases. The evaluator prints the experiment folder. Look under `runs/docker/runs/<fingerprint>/` for `eval_rows.jsonl` and `eval_results.json`. The host mount also preserves `runs/docker/mlflow.db` and the trace artifacts after the container exits.
+The results and traces are then in `runs/docker/` on your computer. To ask for one question instead, add `python -m companion.agent "Explain mcp"` at the end of the command.
 
-The verified run withheld the retake-fee draft (`c01`) and accepted the internship answer (`c02`). A failed case is a grading result. MLflow may warn that Git metadata is unavailable in the image. Check the saved rows and trace IDs to confirm the run.
+## Read more
 
-The image leaves out the lecture slides so that a shared image cannot distribute them. To use the lectures in the container, mount them from your checkout.
+- [Diagrams](docs/GRAPHS.md): the agent loop, one real request, the search and the results.
+- [Failure analysis](docs/FAILURE_ANALYSIS.md): what went wrong, with traces, and what we changed.
+- [Threat model](docs/THREAT_MODEL.md): what could be misused and what stops it.
+- [Procedure](docs/PROCEDURE.md): the final evaluation and the five-minute demo.
 
-```bash
-docker run --rm -v "./data:/app/data:ro" -v "./.lecture-embeddings.json:/app/.lecture-embeddings.json:ro" -e LLM_BASE_URL=http://host.docker.internal:11434/v1 course-companion python -m companion.agent "Explain mcp"
-```
-
-Repeating the evaluation command resumes the same experiment. To run both cases again, append `python -m companion.evaluate --mode agent --k 1 --limit 2 --fresh` after the image name.
-
-## CI and delivery
-
-GitHub Actions runs tests and the scripted smoke check, caches uv dependencies using `uv.lock`, and builds the container with a Buildx layer cache. A push of a `v*` tag delivers the tested image as a downloadable artifact. The container runs the evaluation against an external model server.
-
-## Sources
-
-The [threat model](docs/THREAT_MODEL.md) explains the trust boundaries. The [failure analysis](docs/FAILURE_ANALYSIS.md) links individual attempts to the fixes. The [procedure](docs/PROCEDURE.md) covers the live demo.
-
-The project adapts the workshop model configuration and campus data, the Workshop 2 MCP client and server, the Workshop 2–3 hybrid retriever and the Workshop 3 evaluation approach. The regulations are exercise data, not institutional advice.
+We built on the code of the three course workshops: the agent loop and the model settings (1), the MCP server, client and hybrid search (2), and the evaluation and tracing (3).

@@ -58,9 +58,12 @@ jobs:
           # Reuse dependency layers across commits, with a separate cache for this image.
           cache-from: type=gha,scope=course-companion
           cache-to: type=gha,scope=course-companion,mode=max
+      - name: Check that the image holds no course slides
+        run: docker run --rm --network none course-companion:${{ github.sha }} python -c "from pathlib import Path; assert not Path('data').exists()"
+      # Mount the slides from the checkout, the same way a student does.
       - name: Check the packaged server without an external model
         run: |
-          docker run --rm --network none course-companion:${{ github.sha }} python -c "from companion.mcp_server import mcp; from companion.tools import get_section; from companion.evaluate import load_cases; assert get_section('retake-exams#retake-fee').text; assert len(load_cases()) >= 20"
+          docker run --rm --network none -v "$PWD/data:/app/data:ro" course-companion:${{ github.sha }} python -c "from companion.mcp_server import mcp; from companion.tools import get_slide; from companion.evaluate import load_cases; assert get_slide('agents-week-2#slide-4').text; assert len(load_cases()) >= 20"
       # Deliver the same image that passed the container check, without rebuilding it.
       - name: Export the tested image on release tags
         if: github.event_name == 'push' && startsWith(github.ref, 'refs/tags/v')

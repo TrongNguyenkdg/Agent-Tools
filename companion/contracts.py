@@ -4,30 +4,12 @@ from pydantic import BaseModel, ConfigDict, Field
 
 
 class SectionHit(BaseModel):
-    # A missing body is only a search preview and cannot support an answer.
+    """One lecture slide: its ID, where it comes from and its text."""
+    # A slide without text cannot support an answer.
     model_config = ConfigDict(str_strip_whitespace=True)
     id: str = Field(min_length=3)
     source: str = Field(min_length=1)
     text: str = Field(min_length=1)
-
-
-class CourseSummary(BaseModel):
-    """Keep search hits short so the model can choose a course without loading every detail."""
-
-    code: str
-    name: str
-    ects: int
-    year: int
-    semester: int
-    lecturer: str
-
-
-class CourseDetail(CourseSummary):
-    """Add assessment and prerequisite details only for a specific course lookup."""
-
-    description: str
-    exam: str
-    prerequisites: list[str]
 
 
 class Request(BaseModel):

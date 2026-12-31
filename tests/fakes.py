@@ -37,7 +37,7 @@ class ScriptedCompletions:
 
 
 class ScriptedLLM:
-    """Expose the chat interface used by the writer and the fixed pipeline."""
+    """Expose the chat interface used by the writer, the verifier and the baseline."""
 
     def __init__(self, replies):
         self.completions = ScriptedCompletions(replies)

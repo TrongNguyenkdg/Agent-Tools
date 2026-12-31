@@ -193,7 +193,7 @@ def judge_rows(path: Path, client) -> dict:
         if key not in verdicts:
             item = Question.model_validate(data)
             if item.section_id not in slides:
-                raise ValueError("These rows do not cite lecture slides. Use rows from --course.")
+                raise ValueError("These rows cite a slide that does not exist. Check the path.")
             verdict = judge(item, slides[item.section_id], client)
             verdicts[key] = verdict.model_dump() if verdict else None
         group = f"{row['approach']} {'displayed' if row['question'] else 'verifier_rejected'}"

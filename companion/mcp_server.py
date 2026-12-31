@@ -13,12 +13,12 @@ from mcp.server.mcpserver.exceptions import ToolError as MCPToolError
 from mcp.types import CallToolResult, TextContent
 
 from companion import tools
-from companion.campus import ToolError
 from companion.contracts import SectionHit
+from companion.tools import ToolError
 
 mcp = MCPServer(
-    "scheldt-companion",
-    instructions="Read-only search of DAI6 slides, saved questions and fictional workshop data.",
+    "course-companion",
+    instructions="Read-only search of the DAI6 lecture slides and saved practice questions.",
 )
 
 
@@ -35,22 +35,8 @@ def expose(fn):
     return mcp.tool()(wrapper)
 
 
-@mcp.tool()
-def search_regulations(query: str, k: int = 4) -> CallToolResult:
-    """Find full regulation sections by topic. Each result includes its ID and source text."""
-    # Keep accounting in MCP metadata so the model sees only the validated search results.
-    try:
-        hits = tools.search_regulations(query, k)
-    except ToolError as exc:
-        # The tool rejects blank queries before calling the embedding provider.
-        return CallToolResult(content=[TextContent(type="text", text=str(exc))],
-                              is_error=True, meta={"embedding_tokens": 0})
-    return search_result(hits, tools.retriever().embedding_tokens)
-
-
 def search_result(hits: list[SectionHit], tokens: int | None) -> CallToolResult:
-    """Return the same search contract for slides and regulations."""
-    # The model receives the passages. The evaluator reads usage from metadata.
+    """Pack the slides for the model and put the token count where only our code reads it."""
     payload = {"result": [hit.model_dump() for hit in hits]}
     return CallToolResult(
         content=[TextContent(type="text", text=json.dumps(payload, ensure_ascii=False))],
@@ -71,12 +57,9 @@ def search_material(query: str, k: int = tools.SLIDES_PER_SEARCH) -> CallToolRes
     return search_result(hits, tools.lecture_retriever().embedding_tokens)
 
 
-# Keep plain lookups on the same error-handling path.
+# These two tools need no token count, so the wrapper above is enough.
 get_slide = expose(tools.get_slide)
 search_questions = expose(tools.search_questions)
-get_section = expose(tools.get_section)
-search_courses = expose(tools.search_courses)
-get_course = expose(tools.get_course)
 
 
 if __name__ == "__main__":

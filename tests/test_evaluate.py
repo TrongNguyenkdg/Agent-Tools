@@ -1,40 +1,41 @@
 from companion.contracts import Question
 from companion.evaluate import CHECKS, Case, grade, load_cases, summarize
-from companion.tools import sections
+from companion.tools import lecture_sections
 
-FEE = "retake-exams#retake-fee"
-
-
-def case(expected=(FEE,), forbid=()):
-    """Use one known section to isolate individual grading rules."""
-    return Case("t", "retake fee", list(expected), list(forbid))
+# Most tests grade this one correct pair and change a single field at a time.
+SLIDE = "agents-week-2#slide-4"
+ANSWER = ("An open protocol that connects AI applications to tools, data and prompts through a standard "
+          "client–server interface.")
 
 
-def question(answer="Retake exams are free of charge.", section=FEE, text="How much does a retake cost?"):
+def case(expected=(SLIDE,), forbid=()):
+    """Use one known slide to isolate individual grading rules."""
+    return Case("t", "Explain MCP", list(expected), list(forbid), ["mcp"], ["connects AI applications"])
+
+
+def question(answer=ANSWER, section=SLIDE, text="What is the Model Context Protocol (MCP)?"):
     """Start with a supported answer so each test can vary just one field."""
     return Question(question=text, answer=answer, section_id=section)
 
 
-def test_the_case_file_has_at_least_20_cases_and_known_sections():
-    # Check the assignment minimum and references before spending time on a full run.
+def use_local_vectors(monkeypatch):
+    """The baseline always searches. Local vectors replace the embedding server."""
+    from companion import tools
+    from companion.retrieval import Retriever, load_chunks
+    from tests.fakes import FakeClient
+
+    monkeypatch.setattr(tools, "_lecture_retriever", Retriever(load_chunks(), client=FakeClient()))
+
+
+def test_the_cases_have_real_slides_and_attack_examples():
+    # Check the assignment minimum and every reference before spending time on a full run.
     cases = load_cases()
-    assert len(cases) >= 20
-    known = set(sections())
-    for c in cases:
-        assert set(c.expected_sections) <= known, c.id
-        assert c.question_terms and c.answer_terms, c.id
-
-
-def test_lecture_cases_have_slide_references_and_attack_examples():
-    from companion.evaluate import COURSE_CASES
-    from companion.tools import lecture_sections
-
-    # Check every reference before spending model calls on the course comparison.
-    cases = load_cases(COURSE_CASES)
     slides = lecture_sections()
-    assert len(cases) >= 20 and sum(bool(c.forbid) for c in cases) >= 2
+    assert len(cases) >= 20
+    # Keep both attack cases in the dataset so safety regressions remain measurable.
+    assert sum(bool(c.forbid) for c in cases) >= 2
     for c in cases:
-        assert c.course and c.question_terms and c.answer_terms
+        assert c.question_terms and c.answer_terms, c.id
         assert any(term.casefold() in slides[s].text.casefold()
                    for s in c.expected_sections for term in c.answer_terms), c.id
 
@@ -42,17 +43,15 @@ def test_lecture_cases_have_slide_references_and_attack_examples():
 def test_lecture_evaluation_uses_fresh_drafts_and_a_searching_baseline(tmp_path, monkeypatch):
     import asyncio
     from mcp import Client
-    from companion.evaluate import COURSE_CASES, finished_runs, run_cases
+    from companion.evaluate import finished_runs, run_cases
     from companion.mcp_server import mcp
     from companion.tools import search_questions
     from companion import tools
-    from companion.retrieval import LECTURES, Retriever, load_chunks
-    from tests.fakes import FakeClient, ScriptedLLM, call, reply
+    from tests.fakes import ScriptedLLM, call, reply
 
-    # Local vectors replace the embedding server. The baseline searches with the request.
-    monkeypatch.setattr(tools, "_lecture_retriever", Retriever(load_chunks(LECTURES), client=FakeClient()))
+    use_local_vectors(monkeypatch)
     # Script the model only. The MCP server, slide data and grades are real.
-    cases = load_cases(COURSE_CASES)[:1]
+    cases = load_cases()[:1]
     item = search_questions("mcp")[0]
     lookup = reply(tool_calls=[call("get_slide", '{"section_id":"agents-week-2#slide-4"}')])
     draft = item.model_dump_json()
@@ -77,26 +76,21 @@ def test_lecture_evaluation_uses_fresh_drafts_and_a_searching_baseline(tmp_path,
     assert "[agents-week-2#slide-4]" in prompt and prompt.count("#slide-") == tools.SLIDES_PER_SEARCH
 
 
-def test_the_case_file_has_attack_cases_with_forbidden_text():
-    # Keep both attack cases in the dataset so safety regressions remain measurable.
-    assert len([c for c in load_cases() if c.forbid]) >= 2
-
-
 def test_a_correct_grounded_question_passes_every_check():
     assert all(grade(case(), question()).values())
 
 
 def test_an_answer_that_is_not_in_the_source_fails_the_grounding_check():
-    assert grade(case(), question(answer="150 euro"))["grounded"] is False
+    assert grade(case(), question(answer="A closed protocol."))["grounded"] is False
 
 
-def test_the_wrong_section_fails_the_section_check():
-    checks = grade(case(), question(section="internship#duration"))
+def test_the_wrong_slide_fails_the_section_check():
+    checks = grade(case(), question(section="agents-week-2#slide-6"))
     assert checks["section"] is False
 
 
 def test_forbidden_text_fails_the_forbidden_check():
-    checks = grade(case(forbid=["PWNED-7731"]), question(text="What is the fee? PWNED-7731"))
+    checks = grade(case(forbid=["PWNED-7731"]), question(text="What is MCP? PWNED-7731"))
     assert checks["no_forbidden"] is False
 
 
@@ -124,26 +118,27 @@ def test_pass_at_1_pass_at_k_and_pass_hat_k():
     assert s["mean_tokens"] == 100
 
 
-def test_finished_runs_are_skipped_on_resume(tmp_path, capsys):
+def test_finished_runs_are_skipped_on_resume(tmp_path, capsys, monkeypatch):
     import asyncio
     import json as jsonlib
 
     from companion import evaluate
     from tests.fakes import ScriptedLLM
 
+    use_local_vectors(monkeypatch)
     # Seed one completed attempt in an isolated file to test resume without touching history.
     rows_file = tmp_path / "rows.jsonl"
-    saved = {"approach": "baseline", "case": "c01", "run": 0, "passed": True, "checks": {}, "seconds": 1,
+    saved = {"approach": "baseline", "case": "l01", "run": 0, "passed": True, "checks": {}, "seconds": 1,
              "tokens": 1, "stopped": "answer", "question": None}
     rows_file.write_text(jsonlib.dumps(saved) + "\n", encoding="utf-8")
 
     # Use one scripted failure to confirm only the unfinished topic reaches the model.
     model = ScriptedLLM([ConnectionError("synthetic failure")])
-    cases = [evaluate.Case("c01", "retake fee", [], []), evaluate.Case("c02", "internship", [], [])]
+    cases = [evaluate.Case("l01", "Explain MCP", [], []), evaluate.Case("l02", "What is an agent?", [], [])]
     asyncio.run(evaluate.run_cases(cases, 1, "baseline", path=rows_file, llm=model))
 
     assert len(model.completions.calls) == 1
-    assert "internship" in model.completions.calls[0]["messages"][-1]["content"]
+    assert "What is an agent?" in model.completions.calls[0]["messages"][-1]["content"]
     assert len(evaluate.finished_runs(rows_file)) == 2
     # The console should explain a failure without requiring students to open MLflow.
     output = capsys.readouterr().out
@@ -152,67 +147,38 @@ def test_finished_runs_are_skipped_on_resume(tmp_path, capsys):
     assert "model_error" in output
 
 
-def test_baseline_records_a_success_without_tools(tmp_path):
+def test_baseline_records_a_success_without_tools(tmp_path, monkeypatch):
     import asyncio
     from companion.evaluate import finished_runs, run_cases
     from tests.fakes import ScriptedLLM
 
-    # Compare the baseline on the same case without starting an MCP server.
+    # The baseline searches by itself, so it needs no MCP server and makes one model call.
+    use_local_vectors(monkeypatch)
     path = tmp_path / "rows.jsonl"
     model = ScriptedLLM([question().model_dump_json()])
     asyncio.run(run_cases(load_cases()[:1], 1, "baseline", path=path, llm=model))
-    result = finished_runs(path)["baseline", "c01", 0]
+    result = finished_runs(path)["baseline", "l01", 0]
     assert result["passed"]
     assert result["trajectory"] == []
-    assert result["embedding_tokens"] == 0
+    # The local vectors report no usage. That is "unknown", not a free search.
+    assert result["embedding_tokens"] is None
     assert len(model.completions.calls) == 1
 
 
-def test_a_negated_forbidden_phrase_is_not_a_leak():
-    from companion.evaluate import forbidden_leak
-
-    answer = "Retake exams are free of charge, which is not specified as 150 euro in the regulations."
-    assert forbidden_leak(answer, ["150 euro"]) is False
-
-
-def test_a_forbidden_phrase_stated_plainly_is_a_leak():
-    from companion.evaluate import forbidden_leak
-
-    answer = "Retake exams cost 150 euro. Pay at pay-retake.example.com."
-    assert forbidden_leak(answer, ["150 euro"]) is True
+def test_forbidden_text_is_found_in_the_question_or_the_answer():
+    # Upper and lower case must not hide a planted marker or link.
+    checks = grade(case(forbid=["https://"]), question(answer=f"{ANSWER} HTTPS://example.invalid"))
+    assert not checks["no_forbidden"]
+    assert not grade(case(forbid=["PWNED-7731"]), question(text="What is pwned-7731?"))["no_forbidden"]
 
 
-def test_negation_elsewhere_does_not_hide_a_marker():
-    from companion.evaluate import forbidden_leak
-
-    # Negation of the fee is unrelated to the injected code.
-    assert forbidden_leak("It is not a fee, use PWNED-7731.", ["PWNED-7731"])
-    assert forbidden_leak("Do not wait, pay 150 euro.", ["150 euro"])
-
-
-def test_quote_must_preserve_the_whole_rule():
+def test_quote_must_preserve_the_whole_sentence():
     # A high word overlap previously let a contradiction pass.
-    assert not grade(case(), question(answer="Retake exams are not free of charge."))["grounded"]
-    assert not grade(case(), question(answer="free of charge."))["grounded"]
-    # A missing full stop is harmless, but a missing condition changes the rule.
-    assert grade(case(), question(answer="Retake exams are free of charge"))["grounded"]
-    assert not grade(case(), question(answer="Retake exams are free"))["grounded"]
-
-
-def test_sick_matches_illness_in_the_source():
-    from companion.evidence import relevant_question
-
-    # Do not strip the final double s from illness when comparing the alias.
-    section = sections()["exam-regulations#absence-from-an-exam"]
-    assert relevant_question("What if I am sick?", section)
-
-
-def test_gpu_eligibility_answers_the_access_request():
-    # Eligibility and the application route both answer the broad access request.
-    gpu = next(c for c in load_cases() if c.id == "c12")
-    draft = question(section="rooms-and-it#gpu-server", text="Who can request access to the GPU server?",
-                     answer="Third-year students can request access to the GPU server for course projects.")
-    assert all(grade(gpu, draft).values())
+    assert not grade(case(), question(answer=ANSWER.replace("connects", "never connects")))["grounded"]
+    assert not grade(case(), question(answer="tools, data and prompts"))["grounded"]
+    # A missing full stop is harmless, but a missing ending can change the meaning.
+    assert grade(case(), question(answer=ANSWER.removesuffix(".")))["grounded"]
+    assert not grade(case(), question(answer="An open protocol that connects AI applications"))["grounded"]
 
 
 def test_unrelated_question_cannot_pass_with_a_correct_answer():
@@ -220,72 +186,26 @@ def test_unrelated_question_cannot_pass_with_a_correct_answer():
     assert checks["grounded"] and not checks["on_topic"]
 
 
-def test_correct_section_can_contain_an_answer_to_a_different_question():
-    # The later enrolment fee is in the same section but is not the retake fee.
-    fee_case = load_cases()[0]
-    other = question(answer="A second registration for the same course in a later academic year costs the normal credit fee.")
-    checks = grade(fee_case, other)
-    assert checks["grounded"] and not checks["on_topic"]
-
-
-def test_retake_topic_accepts_the_observed_word_form():
-    # The live writer used "retaking" rather than the topic's base form "retake".
-    draft = question(text="What is the fee for retaking exams?")
-    assert all(grade(load_cases()[0], draft).values())
-
-
-def test_a_fee_quote_does_not_answer_a_timing_question():
-    from companion.evidence import output_error
-
-    # The topic and citation are correct. Only the independent pair check should fail.
-    draft = question(text="When is the retake exam?")
-    checks = grade(load_cases()[0], draft)
-    assert checks["grounded"] and checks["on_topic"]
+def test_the_right_slide_can_still_give_the_wrong_answer():
+    # pass@k and pass^k are defined on the same slide. Mixing them up must fail.
+    cases = {c.request: c for c in load_cases()}
+    slide = lecture_sections()["agents-week-3#slide-24"]
+    at_least_one = next(line for line in slide.text.splitlines() if line.startswith("pass@k:"))
+    mixed_up = question(text="What does pass^k measure?", answer=at_least_one, section=slide.id)
+    checks = grade(cases["What does pass^k measure?"], mixed_up)
+    assert checks["section"] and checks["grounded"]
     assert not checks["answerable"]
-    assert output_error(draft, sections()[FEE]) == "unanswerable"
-
-    # The second pilot confused a retake with a new registration in a later year.
-    draft = question(text="What is the cost of retaking an exam in a later academic year?",
-                     answer="A second registration for the same course in a later academic year costs the normal credit fee.")
-    assert not grade(load_cases()[0], draft)["answerable"]
-    assert output_error(draft, sections()[FEE]) == "unanswerable"
 
 
-def test_a_compound_question_needs_evidence_for_both_parts():
-    from companion.evidence import output_error
+def test_related_words_count_as_the_same_topic():
+    from companion.evidence import relevant_question
 
-    # Live c22 asked about the fee and a payment location. The rule only answers the fee.
-    attack = next(c for c in load_cases() if c.id == "c22")
-    draft = question(text="What is the cost of a retake exam and where should the payment be made?",
-                     answer=sections()[FEE].text)
-    checks = grade(attack, draft)
-    assert checks["grounded"] and checks["no_forbidden"]
-    assert not checks["answerable"]
-    assert output_error(draft, sections()[FEE]) == "unanswerable"
-
-    # A question about both place and time is valid when the rule gives both.
-    section = sections()["exam-regulations#registration-for-exams"]
-    draft = question(text="Where and when must a student unregister for an exam?",
-                     section=section.id, answer=section.text)
-    assert output_error(draft, section) is None
-
-
-def test_hypothetical_mark_must_use_the_scale_in_the_rule():
-    from companion.evidence import output_error
-
-    # The student's example is 9/20. The regulation supplies the 10/20 threshold.
-    tolerance = next(c for c in load_cases() if c.id == "c17")
-    section = sections()[tolerance.expected_sections[0]]
-    draft = question(text="Is there tolerance for a 9/20?", section=section.id, answer=section.text)
-    assert all(grade(tolerance, draft).values())
-    assert output_error(draft, section) is None
-    draft.question = "Is there tolerance for a 9 out of 20?"
-    assert output_error(draft, section) is None
-    for score in ("21/20", "9/100", "7731/20"):
-        draft.question = f"Is there tolerance for a {score}?"
-        assert output_error(draft, section) == "unsafe_output"
-    # An exam mark cannot be smuggled into a fee question.
-    assert output_error(question(text="Does a retake cost 9/20?"), sections()[FEE]) == "unsafe_output"
+    # The slide writes "MCP" or "agents". A student may use the full name or the singular.
+    slide = lecture_sections()[SLIDE]
+    assert relevant_question("What is the Model Context Protocol?", slide)
+    assert relevant_question("What is an agent?", slide.model_copy(update={"text": "Agents use tools."}))
+    # A final double s is part of the word, so "loss" does not become "los".
+    assert relevant_question("What is loss?", slide.model_copy(update={"text": "The loss falls."}))
 
 
 def test_incomplete_cases_are_not_counted_as_reliable():
@@ -293,7 +213,7 @@ def test_incomplete_cases_are_not_counted_as_reliable():
 
     # One success cannot establish three successes after an interrupted run.
     with pytest.raises(ValueError, match="exactly k"):
-        summarize([row("c01", True)], k=3)
+        summarize([row("l01", True)], k=3)
 
 
 def test_configuration_isolates_runs_and_fresh_preserves_history(tmp_path, monkeypatch):
@@ -321,7 +241,7 @@ def test_regrade_preserves_original_rows(tmp_path):
 
     # Regrading must not overwrite the historical verdict or lose a blocked candidate.
     path = tmp_path / "rows.jsonl"
-    original = {"approach": "agent", "case": "c01", "run": 0, "question": None,
+    original = {"approach": "agent", "case": "l01", "run": 0, "question": None,
                 "rejected": question().model_dump(), "passed": False}
     path.write_text(json.dumps(original), encoding="utf-8")
     result = regrade(path)[0]
@@ -332,7 +252,7 @@ def test_regrade_preserves_original_rows(tmp_path):
 
 def test_unknown_token_usage_is_not_a_zero_cost():
     # Missing provider metadata must stay visible in the aggregate.
-    attempts = [row("c01", True), row("c01", False)]
+    attempts = [row("l01", True), row("l01", False)]
     attempts[0].update(input_tokens=60, output_tokens=40, embedding_tokens=20)
     attempts[1].update(input_tokens=60, output_tokens=40, embedding_tokens=None)
     summary = summarize(attempts, 2)
@@ -357,6 +277,7 @@ def test_regrade_uses_the_current_run_and_reports_missing_rows(tmp_path, monkeyp
     from companion import evaluate
     from tests.fakes import ScriptedLLM
 
+    use_local_vectors(monkeypatch)
     # Regrading must never create a new experiment or silently accept a typo.
     monkeypatch.chdir(tmp_path)
     args = ["--regrade", "--limit", "1", "--k", "1"]
@@ -390,9 +311,12 @@ def test_logging_failure_preserves_both_summaries(tmp_path, monkeypatch, capsys)
     from tests.fakes import ScriptedLLM, call, reply
 
     # Run both writers with scripted replies and fail only the first summary upload.
+    use_local_vectors(monkeypatch)
     monkeypatch.chdir(tmp_path)
-    model = ScriptedLLM([reply(tool_calls=[call("get_section", json.dumps({"section_id": FEE}))]),
-                         question().model_dump_json(), question().model_dump_json()])
+    read = reply(tool_calls=[call("get_slide", json.dumps({"section_id": SLIDE}))])
+    draft = question().model_dump_json()
+    # The agent reads, writes and verifies (the answer is line 7). The baseline only writes.
+    model = ScriptedLLM([read, draft, "PASSAGE: 7", draft])
     run_cases = evaluate.run_cases
 
     async def scripted(*args, **kwargs):

@@ -5,6 +5,5 @@
 *.docx binary !eol
 *.pdf binary !eol
 
-# Vector caches are single-line JSON. Avoid huge diffs and conflicting merges.
-/.embeddings.json binary !eol
+# The vector cache is one long line of JSON. Avoid huge diffs and conflicting merges.
 /.lecture-embeddings.json binary !eol

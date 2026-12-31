@@ -1,7 +1,8 @@
-"""Hybrid retrieval over the workshop regulations and DAI6 lecture slides.
+"""Search over the DAI6 lecture slides.
 
-Each '## section' of a regulation is one chunk. Dense (embeddings), sparse (BM25) and hybrid
-(reciprocal rank fusion) rankings are available; hybrid is the default for the agent.
+Each slide is one chunk. You can rank slides by meaning (dense, with embeddings), by exact words
+(sparse, with BM25) or by both together (hybrid, with reciprocal rank fusion). The agent and the
+baseline use hybrid.
 """
 
 import hashlib
@@ -15,26 +16,25 @@ from rank_bm25 import BM25Okapi
 
 from companion.llm import EMBED_MODEL, get_client
 
-DOCS = Path(__file__).parent.parent / "data" / "docs"
-LECTURES = DOCS.parent / "lectures"
+LECTURES = Path(__file__).parent.parent / "data" / "lectures"
 
 
 @dataclass
 class Chunk:
-    id: str        # "retake-exams#courses-without-a-retake"
-    doc: str       # "Retake exams"
-    heading: str   # "Courses without a retake"
+    id: str        # "agents-week-2#slide-4"
+    doc: str       # the lecture title, from the first line of the file
+    heading: str   # "Slide 4"
     text: str
 
 
 def slug(text: str) -> str:
-    """Make stable section IDs so a citation can be looked up after the run."""
+    """Turn "Slide 4" into "slide-4", so an ID stays the same after every run."""
     return re.sub(r"[^a-z0-9]+", "-", text.lower()).strip("-")
 
 
-def load_chunks(folder: Path = DOCS) -> list[Chunk]:
-    """One chunk per '## section'. The document title stays with every chunk, so a chunk
-    that says 'It lasts 14 weeks' still says what lasts 14 weeks."""
+def load_chunks(folder: Path = LECTURES) -> list[Chunk]:
+    """Read every lecture file and make one chunk per "## Slide". Each chunk keeps the lecture
+    title, because a slide that only says "Example" means little without it."""
     chunks = []
     # Keep a deterministic order so equal scores resolve consistently across runs.
     for path in sorted(folder.glob("*.md")):
@@ -78,7 +78,7 @@ class Retriever:
         # Count actual embedding requests, including the first index build on a cold cache.
         self.embedding_tokens: int | None = 0
         self.cache_path = cache_path
-        # Index each section with its headings so short passages retain their subject.
+        # Index each slide with its lecture title, so a short slide keeps its subject.
         self.texts = [f"{c.doc} - {c.heading}\n{c.text}" for c in chunks]
         self.bm25 = BM25Okapi([tokenize(t) for t in self.texts])
         self.abbreviations = abbreviations(chunks)

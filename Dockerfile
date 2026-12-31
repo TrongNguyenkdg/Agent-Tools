@@ -1,6 +1,6 @@
-# Container for the evaluation. The model server runs outside the container (Ollama on the host).
+# Container for the evaluation. It holds the code only. Ollama runs on the host, and you mount
+# the slides when you start the container. README.md has the full command.
 # Build:  docker build -t course-companion .
-# Run:    docker run --rm --env-file .env -e LLM_BASE_URL=http://host.docker.internal:11434/v1 course-companion
 FROM python:3.12-slim
 
 # Keep the installer reproducible and reuse its dependency layer between source changes.
@@ -13,7 +13,7 @@ WORKDIR /app
 COPY pyproject.toml uv.lock ./
 RUN uv sync --locked --no-dev
 
-# Package only runtime code and the fictional corpus. Reports and local secrets stay outside.
+# Copy only our code. The slides are course material, so they must never be inside the image.
 COPY companion ./companion
-COPY data ./data
+# By default, run the agent once on the first two lecture cases.
 CMD ["python", "-m", "companion.evaluate", "--mode", "agent", "--k", "1", "--limit", "2"]
