@@ -183,7 +183,7 @@ The exact quote rule stopped 17 baseline drafts. In l03 (`tr-b016e715fda0255a67c
 
 We ran the verifier on the [baseline's saved drafts](runs/lecture_final_rows_baseline_verified.json). Shown questions that fail a check went from 37 to 9, and correct questions went from 93 to 83. The nine that remain are the drafts of l05, l15 and l27. The agent shows 111 correct questions and 10 that fail, so the search and the choice of lines by the agent seem to help as well. On the ten new cases the verifier removed all 4 failing questions and 4 of the 18 correct ones.
 
-The judge has also read the questions of this run ([file](runs/lecture_final_rows_judge.json)). We report its scores only after both of us have labelled the sample, because we do not know yet how often it is right. The [README](../README.md#check-the-judge-by-hand) explains how to do that.
+The judge has also read the questions of this run ([file](runs/lecture_final_rows_judge.json)). We do not use its scores, because we have not compared it with our own labels. The [README](../README.md#check-the-judge-by-hand) explains how to do that.
 
 ### What we would change next
 

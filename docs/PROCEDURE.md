@@ -1,8 +1,22 @@
-# Evaluation and five-minute demo
+# Evaluation, hand-in and five-minute demo
+
+## Where to find each requirement
+
+| Must have | Where |
+|---|---|
+| 1. Agentic core with limits | `run_agent` in [agent.py](../companion/agent.py). The model picks its tools. It stops after six model calls or 20,000 chat tokens. |
+| 2. Comparison with a simpler baseline | [baseline.py](../companion/baseline.py) and the [results](../README.md#results) |
+| 3. Our own MCP server, used by the agent | [mcp_server.py](../companion/mcp_server.py), with the client in [agent.py](../companion/agent.py) |
+| 4. Typed contracts | [contracts.py](../companion/contracts.py) |
+| 5. Evaluation | [50 cases](../data/lecture_cases.jsonl), two code graders (`grade_evidence` and `grade` in [evaluate.py](../companion/evaluate.py)) and three attempts per case. The [results](../README.md#results) have pass@1, pass^3, tokens and time. |
+| 6. Tracing | Every row of the [final run](runs/lecture_final_rows.jsonl) has an MLflow trace ID. [Demonstrate](#demonstrate) shows how to open one. |
+| 7. Security | [Threat model](THREAT_MODEL.md) with the attack cases l21, l22 and l50. No tool can change anything. Saving a question needs a `y` from the student. |
+| 8. Engineering | [README](../README.md#start), [AGENTS.md](../AGENTS.md), [uv.lock](../uv.lock), [.env.example](../.env.example), [tests](../tests/test_tools.py) and [CI](../.github/workflows/ci.yml) |
+| 9. AI-usage statement | Last page of the [report](../agent-tools-report.docx) |
 
 ## Prepare
 
-Use a clean checkout with Python, uv and Ollama. Download the models before the exam. The defaults use local Ollama. Keep `.env` and generated caches out of the submission.
+Use a clean checkout with Python, uv and Ollama. Download the models before the exam. The defaults use local Ollama.
 
 ```bash
 ollama pull qwen3:8b
@@ -48,10 +62,22 @@ We have now seen the results of all 50 cases. If you change the system again and
 2. Change `FIRST_HELD_OUT` in [evaluate.py](../companion/evaluate.py) to the first new case.
 3. Commit both changes, and only then start the evaluation.
 
-## Check by hand before you hand in
+## Hand in
 
-1. Label the judge sample, each of you alone and in your own Excel file. The [README](../README.md#check-the-judge-by-hand) has the commands. Do not report the judge's scores without this.
-2. Compare cases l23 to l50 with their slides. An AI assistant wrote them, so check that the expected slide and fact are right.
+Two checks need a person:
+
+- **The cases.** An AI assistant wrote l23 to l50. Compare them with their slides and check that the expected slide and fact are right.
+- **The judge.** Its scores only count after each of you has labelled the sample alone, in your own Excel file. The [README](../README.md#check-the-judge-by-hand) has the commands. Without those labels, leave the scores out.
+
+Commit your work, and then make a ZIP of the committed files. Your `.env`, the virtual environment, caches and traces stay out.
+
+```bash
+git archive --format=zip --prefix=agent-tools-project/ --output=../agent-tools-project.zip HEAD
+```
+
+Unzip it in another folder and run the commands under [Prepare](#prepare) there. This is the clean start that you need at the exam. The report is in the ZIP too.
+
+The repository contains slide text, so check on GitHub that it is private.
 
 ## Demonstrate
 

@@ -19,8 +19,6 @@ At the prompt, type `Explain mcp`. You can also put the topic in the command: `u
 
 You do not need a configuration file. To use another model, copy `.env.example` to `.env` and change it there. Keep `.env` out of Git. If the model runs on somebody else's server, send only public or made-up input.
 
-If Windows reports a hardlink error during the setup, run `uv sync --locked --all-groups --link-mode copy`.
-
 ## What happens when you ask
 
 1. The program first looks in the [question bank](data/question_bank.jsonl). It checks up to two saved questions against their slides.
@@ -82,7 +80,7 @@ You only need to import slides again when the originals change. Put them in the 
 uv run --python 3.12 --script scripts/import_slides.py ../slides --deck agents-week-2
 ```
 
-The slides are course material. Do not share them outside the course team.
+The slides are course material, and this repository contains their text. Keep the repository private, and do not share the slides outside the course.
 
 ## Compare the agent with one prompt
 
@@ -146,7 +144,9 @@ uv run --locked python -m companion.evaluate --regrade --rows docs/runs/lecture_
 You should see 74% for the agent and 62% for the baseline. The older runs have fewer cases, so they need a limit:
 
 - [Second run](docs/runs/lecture_rows.jsonl): use `lecture_rows.jsonl` with `--limit 40`. You should see 60% and 56%.
-- [First run](docs/runs/lecture_first_rows.jsonl): use `lecture_first_rows.jsonl` with `--limit 30`.
+- [First run](docs/runs/lecture_first_rows.jsonl): use `lecture_first_rows.jsonl` with `--limit 30`. You should see 30% and 44%.
+
+Each run has three files in `docs/runs/`. The name ends in `_rows.jsonl` for the attempts, `_results.json` for the totals and `_config.json` for the settings.
 
 ### How the numbers are counted
 
@@ -157,7 +157,7 @@ You should see 74% for the agent and 62% for the baseline. The older runs have f
 
 ## Check the judge by hand
 
-A language model can also give an opinion about each question. We call it the judge. It never decides whether an attempt passes, and we first have to know how often it agrees with people.
+A language model can also give an opinion about each question. We call it the judge. It never decides whether an attempt passes. Before anybody uses its scores, we have to know how often it agrees with people. The sheet for that check has no labels yet, so none of our results use the judge.
 
 The [labelling sheet](data/judge_labels.csv) has 24 pairs in random order, some with planted mistakes. It is hard to read when you open it directly, so first make an Excel file for each student:
 
@@ -165,7 +165,7 @@ The [labelling sheet](data/judge_labels.csv) has 24 pairs in random order, some 
 uv run --script scripts/label_sheet.py make
 ```
 
-Student 1 fills in `data/judge_labels_student1.xlsx` and student 2 fills in `data/judge_labels_student2.xlsx`. Choose `y` or `n` in the yellow cells. Do not discuss the pairs first, and do not open `data/judge_sample.jsonl` or `docs/runs/judge_check.jsonl` yet, because they give the answers away.
+Student 1 fills in `data/judge_labels_student1.xlsx` and student 2 fills in `data/judge_labels_student2.xlsx`. The command never replaces these files, so delete them first if you want to start again. Choose `y` or `n` in the yellow cells. Do not discuss the pairs first, and do not open `data/judge_sample.jsonl` or `docs/runs/judge_check.jsonl` yet, because they give the answers away.
 
 - **answerable**: the slide has what you need to answer the question.
 - **correct**: the answer is right according to the slide and answers this question.
@@ -177,8 +177,6 @@ uv run --script scripts/label_sheet.py save
 uv run --locked python -m companion.judge score
 uv run --locked python -m companion.judge rows docs/runs/lecture_final_rows.jsonl
 ```
-
-An AI assistant labelled the same pairs in `data/judge_labels_ai.csv`. The judge agrees with it on 24 of 24 pairs for answerable and on 23 of 24 for correct. That only shows that two models agree. It does not replace your own labels, and the `score` command does not read it. Do not open that file before you have finished yours.
 
 `score` compares the judge with the labels that both of you agree on. It needs at least 10 of those. `rows` lets the judge read the questions of an evaluation. Always report the two together. To run the judge on the sample again, use `python -m companion.judge check`. Set `JUDGE_MODEL` in `.env` if you want a different model than the writer's.
 
@@ -228,10 +226,11 @@ The results and traces are then in `runs/docker/` on your computer. To ask for o
 
 ## Read more
 
+- [Report](agent-tools-report.docx): the six pages for the hand-in.
 - [Diagrams](docs/GRAPHS.md): the agent loop, one real request, the search and the results.
 - [Failure analysis](docs/FAILURE_ANALYSIS.md): what went wrong, with traces, and what we changed.
 - [Threat model](docs/THREAT_MODEL.md): what could be misused and what stops it.
-- [Procedure](docs/PROCEDURE.md): the final evaluation and the five-minute demo.
+- [Procedure](docs/PROCEDURE.md): where to find each course requirement, the final evaluation, the hand-in and the five-minute demo.
 - [Sources](docs/SOURCES.md): the papers and pages we used, and three slides that need a correction.
 
 We built on the code of the three course workshops: the agent loop and the model settings (1), the MCP server, client and hybrid search (2), and the evaluation and tracing (3).

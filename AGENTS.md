@@ -33,7 +33,7 @@ A study assistant for the DAI6 lectures. One agent writes a practice question fr
 - Tool results go to the model inside `<tool_output>` tags. Keep that in `spotlight()`; do not remove it.
 - Keep secrets in `.env` only. Never commit `.env`. Document new settings in `.env.example`.
 - The slide text in `data/lectures/` is the source of truth. Do not edit it to make a test pass.
-- Reuse the shared `data/lectures/` files and `.lecture-embeddings.json`. Never put slides in the Docker image. Keep original slides local. Check OCR text against the source before relying on it.
+- Reuse the shared `data/lectures/` files and `.lecture-embeddings.json`. The repository holds slide text, so it must be private. Never put slides in the Docker image. Keep original slides local. Check OCR text against the source before relying on it.
 - The LLM judge must not decide a pass or a fail. Do not report its scores without the hand-label agreement.
 - Never fill in or change `data/judge_labels.csv`. Only the students label pairs.
 

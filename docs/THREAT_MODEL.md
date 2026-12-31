@@ -26,7 +26,7 @@ The verifier is a separate model call. It sees the question and the numbered lin
 
 ## Course material
 
-The slides belong to the course. The repository holds their text and search vectors for the team. The original files, passwords and traces stay on your own computer, and the Docker image contains no slides. Ask permission before you publish quotes from the course.
+The slides belong to the course. The repository holds their text and search vectors, so it must be private. Only the team and the teachers need access. The original files, passwords and traces stay on your own computer, and the Docker image contains no slides. Ask permission before you publish quotes from the course.
 
 ## What happened when we attacked it
 
