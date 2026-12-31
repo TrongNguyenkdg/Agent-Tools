@@ -1,6 +1,6 @@
 """Search over the DAI6 lecture slides.
 
-Each slide is one chunk. You can rank slides by meaning (dense, with embeddings), by exact words
+Each slide is one chunk. We can rank slides by meaning (dense, with embeddings), by exact words
 (sparse, with BM25) or by both together (hybrid, with reciprocal rank fusion). The agent and the
 baseline use hybrid.
 """

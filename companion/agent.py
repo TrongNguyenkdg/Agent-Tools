@@ -433,7 +433,7 @@ def save_question(item: Question) -> None:
     if approval.strip().lower() != "y":
         print("Save cancelled.")
         return
-    # Keep one JSON object per line, even if a teammate omitted the last newline.
+    # The bank has one JSON object per line, so add a newline when the last line has none.
     with tools.BANK.open("a+", encoding="utf-8") as bank:
         bank.seek(0)
         existing = bank.read()

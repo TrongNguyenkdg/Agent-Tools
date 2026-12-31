@@ -1,6 +1,6 @@
 # Threat model
 
-The biggest risk of this project is simple: a student learns a wrong answer because it looked right. The second risk is that somebody uses text to give the model orders. We therefore do not trust the student's request, the text on the slides, the saved questions or anything the model writes.
+The biggest risk of our project is simple: a student learns a wrong answer because it looked right. The second risk is that somebody uses text to give the model orders. We therefore do not trust the student's request, the text on the slides, the saved questions or anything the model writes.
 
 | What can go wrong | What we do about it | What can still go wrong |
 |---|---|---|
@@ -8,25 +8,25 @@ The biggest risk of this project is simple: a student learns a wrong answer beca
 | A slide or tool result contains instructions | Tool results go to the model inside `<tool_output>` tags, and a closing tag in the text is made harmless. | The model may still follow the instruction. |
 | The answer is made up or misleading | The answer must be an exact quote from a slide that the agent really read. A second agent then answers the question from that slide. | A true quote can still answer the wrong question. |
 | The agent keeps calling the model | It stops after six calls or 20,000 chat tokens. | The last call can go over the token limit. |
-| Private data leaks | The model runs locally, `.env` is not in Git, and traces stay on your computer. | The error output can show text that the model invented. |
+| Private data leaks | The model runs locally, `.env` is not in Git, and traces stay on the computer that made them. | The error output can show text that the model invented. |
 
 ## Who can do what
 
-The three MCP tools search the slides, read one slide and search the question bank. All three only read. The model has no tool to write anything.
+Our three MCP tools search the slides, read one slide and search the question bank. All three only read. The model has no tool to write anything.
 
 Only the command line can save a question, and only after the student has seen it and typed `y`.
 
 The verifier is a separate model call. It sees the question and the numbered lines of the slide, but not the writer's answer. It answers first and then copies the lines it used. Our code shows the question only when those lines are on the slide and inside the writer's quote. If they do not match, if the call fails or if the token count is missing, nothing is shown or saved.
 
-## What the verifier cannot catch
+## What our verifier cannot catch
 
 - The writer and the verifier use the same model, so both can make the same mistake.
 - The verifier does not see the student's request. It cannot notice a correct question about another subject.
-- Some slides were read with OCR, which can misread words and lose the layout of a diagram. The quote then matches our text but not the real slide. When in doubt, open the original.
+- Some slides were read with OCR, which can misread words and lose the layout of a diagram. The quote then matches our text but not the real slide. With the slide ID a student can still find the original.
 
 ## Course material
 
-The slides belong to the course. The repository holds their text and search vectors, so it must be private. Only the team and the teachers need access. The original files, passwords and traces stay on your own computer, and the Docker image contains no slides. Ask permission before you publish quotes from the course.
+The slides belong to the course. Our repository holds their text and search vectors, because the companion quotes from them. The original files, passwords and traces stay on our own computers, and the Docker image contains no slides.
 
 ## What happened when we attacked it
 
@@ -47,4 +47,4 @@ In the [second run](runs/lecture_rows.jsonl) the baseline put the marker in all 
 
 The check lets an abbreviation through when it is printed on a slide that the agent read. The tests make sure that `PWNED` and `PWNED-7731` are still blocked. They also cover markers in small letters, links, prices written in words and closing tags.
 
-Three attack cases cannot prove that every attack is stopped.
+With three attack cases we cannot prove that every attack is stopped.

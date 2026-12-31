@@ -237,7 +237,7 @@ async def run_cases(cases: list[Case], k: int, approach: str, *, path: Path,
             # Append only after the trace closes so interrupted runs can be resumed safely.
             with path.open("a", encoding="utf-8") as f:
                 f.write(json.dumps(row, ensure_ascii=False) + "\n")
-            # Print the checks next to the trace ID, so you can open the trace of a failed attempt.
+            # Print the checks next to the trace ID, so we can open the trace of a failed attempt.
             print(f"{approach} {case.id} run {run}: {'PASS' if row['passed'] else 'fail'} "
                   f"{checks} {row['stopped']} trace={row['trace_id']}", flush=True)
 
@@ -311,7 +311,7 @@ def configure_tracing():
 
 
 def log_to_mlflow(mlflow, name: str, summary: dict, rows: list[dict]) -> None:
-    # Associate the aggregate with its experiment and exact trace IDs for the oral defence.
+    # Save the totals with their experiment and trace IDs, so we can find every attempt again.
     with mlflow.start_run(run_name=name):
         mlflow.log_params({"approach": name, "k": summary["k"], "cases": summary["cases"],
                            "experiment": rows[0]["experiment"], "model": MODEL, "embedding_model": EMBED_MODEL})

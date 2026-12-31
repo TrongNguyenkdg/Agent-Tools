@@ -1,7 +1,7 @@
 """The baseline: search once, then write the question with a single prompt.
 
-This is the simplest design that could work. The agent must beat it on the evaluation
-(or the report must say why it is still the better choice).
+This is the simplest design that could work. We compare the agent with it to see whether the
+tool loop and the verifier are worth the extra time.
 """
 
 import argparse
@@ -32,7 +32,7 @@ class BaselineResult:
 
 def run_baseline(request: str, *, llm=None, model: str = MODEL,
                  deck: str | None = None, slides: list[int] | None = None) -> BaselineResult:
-    """Make one model call. It searches all lectures unless you choose a deck."""
+    """Make one model call. It searches all lectures unless a deck is given."""
     # Use the same input contract as the agent for a fair comparison.
     request = Request(text=request).text
     llm = llm or get_client()

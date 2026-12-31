@@ -1,7 +1,7 @@
 """The verifier: a second model call answers the question from the slide alone.
 
-Read it from the bottom up. verify() asks the model, cited_passages() finds the slide lines
-that the model copied, and rejection_reason() compares them with the writer's quote.
+It starts with verify() at the bottom, which asks the model. Then cited_passages() finds the slide
+lines that the model copied, and rejection_reason() compares them with the writer's quote.
 """
 
 import re
@@ -79,7 +79,7 @@ def quoted_passages(answer: str, text: str) -> list[str]:
 def rejection_reason(selected: list[str], draft: Draft, text: str) -> str | None:
     """Compare the verifier's lines with the writer's quote. None means that they agree.
 
-    The reason is saved in the trace, so you can see why a question was withheld.
+    The reason is saved in the trace, so we can see why a question was withheld.
     """
     quoted = quoted_passages(draft.expected, text)
     if not quoted:

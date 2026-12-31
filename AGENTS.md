@@ -14,8 +14,8 @@ A study assistant for the DAI6 lectures. One agent writes a practice question fr
 - `uv run --python 3.12 --script scripts/import_slides.py ../slides` refreshes the lecture files when the sources change.
 - `uv run --locked python -m companion.agent` prompts for a topic, checks the bank and verifies against the slide.
 - `uv run --locked python -m companion.evaluate` compares the agent with the baseline, three attempts per case. The baseline searches once with the request.
-- `uv run --script scripts/label_sheet.py make` creates an Excel labelling file per student, and `save` copies their labels into the CSV.
-- `uv run --locked python -m companion.judge score` compares the judge with the hand labels.
+- `uv run --script scripts/label_sheet.py make` turns the judge sample into an Excel file, and `save` copies our labels into the CSV.
+- `uv run --locked python -m companion.judge score` compares the judge with our own labels.
 - `uv run --locked python -m companion.retrieval_eval` measures lecture search.
 - `uv sync --locked --all-groups` installs the dependencies from `uv.lock`.
 - `uv run --locked pytest -q` runs the tests. They must pass without a model server.
@@ -33,9 +33,9 @@ A study assistant for the DAI6 lectures. One agent writes a practice question fr
 - Tool results go to the model inside `<tool_output>` tags. Keep that in `spotlight()`; do not remove it.
 - Keep secrets in `.env` only. Never commit `.env`. Document new settings in `.env.example`.
 - The slide text in `data/lectures/` is the source of truth. Do not edit it to make a test pass.
-- Reuse the shared `data/lectures/` files and `.lecture-embeddings.json`. The repository holds slide text, so it must be private. Never put slides in the Docker image. Keep original slides local. Check OCR text against the source before relying on it.
-- The LLM judge must not decide a pass or a fail. Do not report its scores without the hand-label agreement.
-- Never fill in or change `data/judge_labels.csv`. Only the students label pairs.
+- Reuse the shared `data/lectures/` files and `.lecture-embeddings.json`. Never put slides in the Docker image. Keep original slides local. Check OCR text against the source before relying on it.
+- The LLM judge must not decide a pass or a fail. Do not report its scores without the agreement with our own labels.
+- Never fill in or change `data/judge_labels.csv`. It holds our own labels.
 
 ## Boundaries
 - Do not add tools with side effects (sending, booking, writing to the question bank) without a human approval step, and update docs/THREAT_MODEL.md first.

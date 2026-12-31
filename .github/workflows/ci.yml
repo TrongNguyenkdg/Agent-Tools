@@ -22,7 +22,7 @@ jobs:
       - uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
         with:
           python-version: "3.12"
-          # Cache packages by lockfile. A changed dependency must trigger a new install.
+          # The packages are cached by lockfile, so a changed dependency triggers a new install.
           enable-cache: true
           cache-dependency-glob: uv.lock
       - name: Install locked dependencies

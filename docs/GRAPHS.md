@@ -1,6 +1,6 @@
 # Course companion in diagrams
 
-Start with the first diagram. It shows the idea of the whole project. The others zoom in on one part each.
+The first diagram shows the idea of our whole project. The others zoom in on one part each.
 
 ## 1. How a question is checked
 
@@ -43,7 +43,7 @@ flowchart TD
 
 There is one exception that the diagram leaves out. If the answer is not an exact quote, the writer gets the numbered lines of the slide once and may pick a line.
 
-The limits are six model calls and 20,000 chat tokens, and the verifier's call counts too. You can find the loop in `run_agent` in [agent.py](../companion/agent.py).
+The limits are six model calls and 20,000 chat tokens, and the verifier's call counts too. The loop is in `run_agent` in [agent.py](../companion/agent.py).
 
 ## 3. One real request from start to finish
 
@@ -75,7 +75,7 @@ sequenceDiagram
 | 2 | Write the question | 2,139 |
 | 3 | Verify it | 2,433 |
 
-Most tokens go to the six slides in the second call. You can read the answer on [slide 9](../data/lectures/agents-week-2.md#slide-9).
+Most tokens go to the six slides in the second call. The answer is on [slide 9](../data/lectures/agents-week-2.md#slide-9).
 
 ## 4. How the search ranks slides
 
@@ -132,4 +132,4 @@ Agent     ████████████████████          
 Baseline  ███████                             13.0 s
 ```
 
-The agent has the better totals, but it is slower. On the new cases there is almost no difference: 3 of 21 shown questions fail a check for the agent and 4 of 22 for the baseline. The [failure analysis](FAILURE_ANALYSIS.md#final-run) explains why.
+The agent has the better totals, but it is slower. On the new cases there is almost no difference: 3 of 21 shown questions fail a check for the agent and 4 of 22 for the baseline. We explain why in our [failure analysis](FAILURE_ANALYSIS.md#final-run).

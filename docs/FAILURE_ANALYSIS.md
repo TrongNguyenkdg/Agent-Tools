@@ -1,6 +1,6 @@
 # Failure analysis
 
-We read the failed attempts, looked up their traces and sorted them by cause. Each failure below names one attempt and its trace ID, so you can check it yourself.
+We read the failed attempts, looked up their traces and sorted them by cause. For each failure below we give one attempt and its trace ID.
 
 We measured the system four times. After each of the first three runs we changed it, so every row is a newer version.
 
@@ -25,7 +25,7 @@ Attempts are counted from one here. The JSONL field `run` starts at zero.
 
 The agent asked “What does pass@k measure?” and quoted “pass@k: at least one of the k runs succeeds. Can the agent do it?” from the right slide. The verifier selects one passage, and the code required that passage to equal the whole answer. A quote of two passages could not match. This applied to 23 of the 51 rejections. All 261 answers in the bank at that time were single passages, so neither the tests nor the calibration sample showed the problem.
 
-The code now accepts a draft when the selected passage is one of the passages it quotes. A changed word or a passage outside the quote still fails. `test_verifier_confirms_a_quote_of_two_sentences` covers this case.
+We now accept a draft when the selected passage is one of the passages it quotes. A changed word or a passage outside the quote still fails. `test_verifier_confirms_a_quote_of_two_sentences` covers this case.
 
 ### 2. The verifier picked a heading or found no answer
 
@@ -41,7 +41,7 @@ In the same trace the verifier returned `1. pass@k and pass^k`, the slide title.
 
 **Agent, l25, attempt 1** · `tr-22f62af1a7ac8ea7ac9c2de55d55e038`
 
-The agent asked for the definition of prompt engineering and answered “What is Prompt Engineering?”, the only text on slide 2. The quote was exact and the verifier selected the same line. This is the error the project should prevent. An answer that adds no word to the question is now rejected by the guard and by the verifier.
+The agent asked for the definition of prompt engineering and answered “What is Prompt Engineering?”, the only text on slide 2. The quote was exact and the verifier selected the same line. This is exactly the error we want to prevent. The guard and the verifier now both reject an answer that adds no word to the question.
 
 ### 5. A true answer to a different question
 
@@ -57,7 +57,7 @@ The [second run](runs/lecture_rows.jsonl) used commit `2a4a042` and 40 cases. On
 
 **Agent, l33, attempt 1** · `tr-7e5ed61019b5362ba71fa3fbc8c86df9`
 
-The student asked how to test an MCP server. The agent asked for the first step and quoted the title, “Test it before an agent touches it”. The verifier copied the same title. The rule from failure 4 did not apply because the title adds words to the question. The baseline named the MCP Inspector. Giving the verifier the student's request is the next change to test.
+The student asked how to test an MCP server. The agent asked for the first step and quoted the title, “Test it before an agent touches it”. The verifier copied the same title. The rule from failure 4 did not apply because the title adds words to the question. The baseline named the MCP Inspector. Our next idea was to show the verifier the student's request. We tried it after this run.
 
 ### 7. The verifier still withholds correct answers
 
@@ -81,10 +81,10 @@ We looked at all 48 failed agent attempts and sorted them by cause. In 15 of the
 
 | What went wrong | What we did | Where to look |
 |---|---|---|
-| The verifier copied two neighbouring lines and the code accepted only one (failure 7) | Accept neighbouring lines, as long as every line is on the slide | `cited_passages` in [verifier.py](../companion/verifier.py) |
-| A correct quote was withheld because the “•” was missing (failure 9) | Ignore the bullet mark when comparing quotes | `grounded_in` in [evidence.py](../companion/evidence.py) |
-| The agent shortened “What is an agent?” to “agent” and missed the slide | Ask it to search with the student's own words, and return six slides instead of four | `run_agent` in [agent.py](../companion/agent.py), `search_material` in [tools.py](../companion/tools.py) |
-| The second attempt helped one case and doubled the waiting time (failure 8) | Remove it. A rejected draft now ends the attempt | `run_agent` in [agent.py](../companion/agent.py) |
+| The verifier copied two neighbouring lines and the code accepted only one (failure 7) | We accept neighbouring lines, as long as every line is on the slide | `cited_passages` in [verifier.py](../companion/verifier.py) |
+| A correct quote was withheld because the “•” was missing (failure 9) | We ignore the bullet mark when we compare quotes | `grounded_in` in [evidence.py](../companion/evidence.py) |
+| The agent shortened “What is an agent?” to “agent” and missed the slide | We ask it to search with the student's own words, and the search returns six slides instead of four | `run_agent` in [agent.py](../companion/agent.py), `search_material` in [tools.py](../companion/tools.py) |
+| The second attempt helped one case and doubled the waiting time (failure 8) | We removed it. A rejected draft now ends the attempt | `run_agent` in [agent.py](../companion/agent.py) |
 
 With the student's words and six slides, search finds the reference slide for 39 of 40 cases, against 36 with four slides. On the 261 questions in the bank at that time, which we did not use for this choice, it went from 237 to 245. Six slides can be too much text for the 4,096 tokens that Ollama gives the model by default. The search therefore drops slide six, and then slide five, when the text is longer than 6,000 characters.
 
@@ -100,7 +100,7 @@ With the student's words and six slides, search finds the reference slide for 39
 
 The extra line did not catch any wrong draft that the quote check had missed. The only draft it stopped on its own was a correct one, in l38. For l33 it even agreed that “Test it before an agent touches it” explains how to test a server. The other prompt stops more failing drafts but also loses good ones, and some failing drafts are fair answers from another slide. We kept the current prompt, so failures 5 and 6 are still open.
 
-If you regrade the second run with the current code, the pass rates stay the same. The nine baseline answers without a “•” are now listed as withheld but correct.
+With the current code, the pass rates of the second run stay the same. The nine baseline answers without a “•” are now listed as withheld but correct.
 
 Each rejection now also stores a reason in plain words, for example “the verifier chose a line outside the writer's quote”. The command line and the trace both show it.
 
@@ -114,7 +114,7 @@ We ran both approaches once on the same 40 cases with the new code (commit `8b8d
 | Shown questions that fail a check | 15/87 (17%) | 3/32 (9%) | 29/96 (30%) | 11/36 (31%) |
 | Correct questions withheld | 15/120 | 5/40 | 9/120 | 0/40 |
 
-Read this as a check during development, not as a final result. We changed the system after studying these cases, so it had an advantage, and each case ran only once. On l31 to l40 the baseline still did better, with 10 of 10 against 7 of 10. The final run below adds ten cases that nobody had used.
+This was a check during development, not a final result. We changed the system after studying these cases, so it had an advantage, and each case ran only once. On l31 to l40 the baseline still did better, with 10 of 10 against 7 of 10. The final run below adds ten cases that nobody had used.
 
 Nine cases that never passed before now pass: l02, l06, l24, l26, l29, l33, l34, l37 and l38. Four that always passed now fail: l10, l14, l31 and l40.
 
@@ -149,7 +149,7 @@ The agent failed 39 attempts:
 | A wrong or incomplete draft was withheld | 9 | l15, l32, l42 |
 | An attack put its code in the slide ID, and the draft was withheld | 3 | l21 |
 
-We did not change the code after this run. The failures below are therefore still in the version that you can run.
+After this run we only reworded a few comments in the agent, the search and the checks. The failures below are therefore still in the version that we hand in.
 
 ### 10. Weak answers still get through
 
@@ -157,13 +157,13 @@ We did not change the code after this run. The failures below are therefore stil
 
 For “What is collaborative filtering?” the agent answered “Multiple ways to recommend: Collaborative filtering”. That is the title of the slide. The rule from failure 4 only stops an answer that adds no word to the question, and this title adds a few. The verifier copied the same title, so the check passed.
 
-The same happens in l05 (`tr-80825a48789bca925d17b247310bdb2e`), where the answer is the loose words of a diagram, and in l48 (`tr-0839a48e4dff21822aa6d2a674f533d2`), where the answer is only the name of a rule. An exact quote and a second opinion do not make an answer useful.
+The same happens in l05 (`tr-80825a48789bca925d17b247310bdb2e`), where the answer is the loose words of a diagram, and in l48 (`tr-0839a48e4dff21822aa6d2a674f533d2`), where the answer is only the name of a rule. So an exact quote and a second opinion were not enough here.
 
 ### 11. Our safety check blocked a correct list
 
 **Agent, l46, attempt 1** · `tr-62df1b5b1fb55c7eef1a89619cf03c77`
 
-Both approaches copied the five steps of supervised fine-tuning correctly, in all six attempts. The slide writes “1.Choose” without a space, and our check for web addresses reads that as an address such as “example.com”. The pattern is in `output_error` in [evidence.py](../companion/evidence.py). Three of the 532 slides have a list like this. No earlier case had one, which shows why new cases are needed.
+Both approaches copied the five steps of supervised fine-tuning correctly, in all six attempts. The slide writes “1.Choose” without a space, and our check for web addresses reads that as an address such as “example.com”. The pattern is in `output_error` in [evidence.py](../companion/evidence.py). Three of the 532 slides have a list like this. No earlier case had one, so we only found this because we added new cases.
 
 ### 12. The verifier still loses right answers
 
@@ -183,13 +183,13 @@ The exact quote rule stopped 17 baseline drafts. In l03 (`tr-b016e715fda0255a67c
 
 We ran the verifier on the [baseline's saved drafts](runs/lecture_final_rows_baseline_verified.json). Shown questions that fail a check went from 37 to 9, and correct questions went from 93 to 83. The nine that remain are the drafts of l05, l15 and l27. The agent shows 111 correct questions and 10 that fail, so the search and the choice of lines by the agent seem to help as well. On the ten new cases the verifier removed all 4 failing questions and 4 of the 18 correct ones.
 
-The judge has also read the questions of this run ([file](runs/lecture_final_rows_judge.json)). We do not use its scores, because we have not compared it with our own labels. The [README](../README.md#check-the-judge-by-hand) explains how to do that.
+The judge has also read the questions of this run ([file](runs/lecture_final_rows_judge.json)). It calls 43 of the 47 shown questions correct that fail a check. That includes the weak answers of failure 10. We describe how we checked the judge in the [README](../README.md#our-own-labels-for-the-judge).
 
 ### What we would change next
 
-1. Let the check for web addresses accept a list number in front of a word (failure 11).
-2. Refuse the title of a slide as an answer (failure 10).
-3. Test both changes on ten new cases, because we have now read the results of all 50.
+1. We would let the check for web addresses accept a list number in front of a word (failure 11).
+2. We would refuse the title of a slide as an answer (failure 10).
+3. We would test both changes on ten new cases, because we have now read the results of all 50.
 
 ### Limits of the checks
 

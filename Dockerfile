@@ -1,5 +1,5 @@
-# Container for the evaluation. It holds the code only. Ollama runs on the host, and you mount
-# the slides when you start the container. README.md has the full command.
+# Container for the evaluation. It holds the code only. Ollama runs on the host, and the slides
+# are mounted when the container starts. README.md has the full command.
 # Build:  docker build -t course-companion .
 FROM python:3.12-slim
 
@@ -13,7 +13,7 @@ WORKDIR /app
 COPY pyproject.toml uv.lock ./
 RUN uv sync --locked --no-dev
 
-# Copy only our code. The slides are course material, so they must never be inside the image.
+# The image gets only our code. The slides are course material, so we do not copy them into it.
 COPY companion ./companion
 # By default, run the agent once on the first two lecture cases.
 CMD ["python", "-m", "companion.evaluate", "--mode", "agent", "--k", "1", "--limit", "2"]

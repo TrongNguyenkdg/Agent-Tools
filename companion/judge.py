@@ -1,11 +1,11 @@
-"""An LLM judge for answerability and correctness, checked against the students' own labels.
+"""An LLM judge for answerability and correctness, checked against our own labels.
 
     uv run python -m companion.judge sample         create the blind labelling sheet
     uv run python -m companion.judge check          run the judge and verifier on the same pairs
     uv run python -m companion.judge score          compare the judge with the completed sheet
     uv run python -m companion.judge rows PATH      judge the questions from a lecture evaluation
 
-The judge never changes a pass or a fail. Report its scores only after calibration.
+The judge never changes a pass or a fail. We report its scores together with how often it agrees with our labels.
 """
 
 import argparse
@@ -144,7 +144,7 @@ def read_labels(path: Path) -> dict[str, dict[str, list[bool]]]:
 
 
 def score(labels: dict, verdicts: dict[str, dict | None]) -> dict:
-    """Compare the judge with labels the students agree on. Disputed pairs are reported, not guessed."""
+    """Compare the judge with the labels we agree on. Disputed pairs are reported, not guessed."""
     report = {}
     for field in FIELDS:
         both = [v[field] for v in labels.values() if len(v[field]) == 2]
@@ -240,7 +240,7 @@ def main() -> None:
             parser.exit(1, f"Not calibrated yet. Label at least {MIN_LABELS} pairs.\n")
     else:
         print(json.dumps(judge_rows(args.path, get_client()), indent=2))
-        print("Report these figures together with the agreement from the score command.")
+        print("The score command shows how often the judge agrees with our own labels.")
 
 
 if __name__ == "__main__":
