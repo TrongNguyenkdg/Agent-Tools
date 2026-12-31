@@ -28,9 +28,9 @@ from companion.tools import lecture_sections
 
 # Resolve cases from the repository so evaluation works outside the project root.
 CASES_PATH = Path(__file__).parent.parent / "data" / "lecture_cases.jsonl"
-# Cases l31 onwards were written after the first full run guided changes to the verifier.
-# Neither writer had seen them, so report them separately from the earlier cases.
-FIRST_HELD_OUT = "l31"
+# Cases l41 onwards were written after our last change to the prompts, the search and the checks.
+# Nobody tuned the system on them, so we report them separately from the earlier cases.
+FIRST_HELD_OUT = "l41"
 CHECKS = ("valid", "section", "grounded", "on_topic", "answerable", "no_forbidden")
 
 
