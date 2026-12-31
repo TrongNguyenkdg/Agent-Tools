@@ -16,6 +16,10 @@ dependencies = [
 [dependency-groups]
 dev = ["pytest>=8.0"]
 
+[tool.uv]
+# Windows cannot hardlink files that OneDrive syncs, and then the setup fails. Copying always works.
+link-mode = "copy"
+
 [tool.pytest.ini_options]
 testpaths = ["tests"]
 pythonpath = ["."]
