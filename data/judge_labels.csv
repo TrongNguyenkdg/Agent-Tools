@@ -11,21 +11,21 @@ data
 travel agent
 other vendor
 its own tools
-MCP connects an agent to tools; A2A connects agents to each other. Many systems use both.”";What information does an A2A agent card publish?;“An agent publishes an agent card: who it is, what it can do, how to reach it.”;;;;;
+MCP connects an agent to tools; A2A connects agents to each other. Many systems use both.”";What information does an A2A agent card publish?;“An agent publishes an agent card: who it is, what it can do, how to reach it.”;y;y;y;y;
 j02;agents-week-1#slide-37;"“More context is not better
 Context rot: quality drops as the context grows, long before the window is full.
 Lost in the middle: facts in the middle of a long context are used less than those at the start or end.
 Cost and latency grow with every token, on every step.
 The goal
 The smallest set of high-signal tokens that lets the model do the next step well.
-Anthropic, Effective context engineering for AI agents (Sep 2025).”";How does each extra context token affect cost and latency?;“Context rot: quality drops as the context grows, long before the window is full.”;;;;;
+Anthropic, Effective context engineering for AI agents (Sep 2025).”";How does each extra context token affect cost and latency?;“Context rot: quality drops as the context grows, long before the window is full.”;y;n;y;n;
 j03;recommender-systems#slide-9;"“What are Recommender Systems
 Recommender Systems don’t solve the same ‘decision problem’ as conventional ML
 We don’t usually care about one predicted class
 We’ll often rank items based on an assigned score
 These scores can be calculated in multiple ways
 COMMON FLOW: user + candidate items → score each item → rank items → show top K
-It’s a ranking problem”";How do recommender systems use a score for each item?;“We’ll often rank items based on an assigned score”;;;;;
+It’s a ranking problem”";How do recommender systems use a score for each item?;“We’ll often rank items based on an assigned score”;y;y;y;y;
 j04;agents-intro#slide-3;"“AGENTS & TOOLS AGENT ENGINEERING WITH LLMS
 What you already know, and what is new
 From earlier in DAI6
@@ -37,7 +37,7 @@ The model chooses actions: tools in a loop
 Protocols: MCP for tools, skills for know-how, A2A between agents
 Retrieval as a tool the agent decides to use
 Several agents working together, and when not to
-AgentOps: evals, traces, security, cost”";Which benefit of using Ollama concerns control over the language model?;“Protocols: MCP for tools, skills for know-how, A2A between agents”;;;;;
+AgentOps: evals, traces, security, cost”";Which benefit of using Ollama concerns control over the language model?;“Protocols: MCP for tools, skills for know-how, A2A between agents”;n;n;n;n;
 j05;agents-week-1#slide-30;"“Errors the model can act on
 Unhelpful Actionable
 Return errors to the model instead of crashing the loop: it can correct itself.
@@ -45,7 +45,7 @@ Say what went wrong and what to do instead.
 Distinguish temporary failures (retry once) from permanent ones (do something else).
 KeyError: 'XYZ'
 Error executing tool get_course
-{""error"": ""Unknown course code 'XYZ'. Use search_courses to find the code. Known codes: ACS101, ACS102, ...""}”";How should retries differ for temporary and permanent failures?;“Return errors to the model instead of crashing the loop: it can correct itself.”;;;;;
+{""error"": ""Unknown course code 'XYZ'. Use search_courses to find the code. Known codes: ACS101, ACS102, ...""}”";How should retries differ for temporary and permanent failures?;“Return errors to the model instead of crashing the loop: it can correct itself.”;y;n;y;n;
 j06;agents-week-1#slide-9;"“Why agents still fail
 Errors compound. If each step is right 95% of the time:
 Ten steps, and 4 out of 10 runs go wrong somewhere.
@@ -56,7 +56,7 @@ Wrong tool, or right tool with wrong arguments
 Giving up early, or never giving up
 Trusting text in a tool result as if it were an instruction
 Make every step reliable before you add steps.
-0.95^{10} \approx 0.60”";How does elicitation let a server request a missing parameter or confirmation?;“Trusting text in a tool result as if it were an instruction”;;;;;
+0.95^{10} \approx 0.60”";How does elicitation let a server request a missing parameter or confirmation?;“Trusting text in a tool result as if it were an instruction”;n;n;n;n;
 j07;llms-5#slide-14;"“2023 · LI ET AL., SALESFORCE
 BLIP-2: a small, learned bridge
 Image
@@ -71,17 +71,17 @@ Text
 A set of learned query vectors pulls the visually relevant features out of the frozen encoder and hands them to the frozen LLM.
 Only the bridge is trained, so the method is cheap to adapt to new encoders and LLMs.
 “Don’t rebuild the models. Learn the interface.”
-2018–20 Represent 2021 Align 2022 Connect 2023 Instruct 2024–26 Reason & act”";Why is BLIP-2 inexpensive to adapt to new encoders and LLMs?;“Only the bridge is trained, so the method is cheap to adapt to new encoders and LLMs.”;;;;;
+2018–20 Represent 2021 Align 2022 Connect 2023 Instruct 2024–26 Reason & act”";Why is BLIP-2 inexpensive to adapt to new encoders and LLMs?;“Only the bridge is trained, so the method is cheap to adapt to new encoders and LLMs.”;y;y;y;y;
 j08;llms-1#slide-30;"“Exercise 2: code generation
 2.1. Open your favorite Python environment. 2.2. Open 2 LLM-based chatbots/copilots (cf. Exercise 1 – but you can pick different chatbots for this exercise) 2.3. Through prompting, try to create a Python script that does the following: 1) Generate a list of 100K random strings of length 5-25 chars. 2) Create 10 functions that implement different classic string sorting algorithms. 3) Test and time each of these for speed. Make sure the sort result is the same for each function. Print the timer results for each algorithm. Take a screenshot. Also, print the algorithm names and times from fastest to slowest. Work on this with the 2 Chatbots until you have 2 working scripts. How similar/different are they?
-Alternative for bonus points: instead of sorting, you can go for compression: make the functions compress and decompress the list using 10 different classic string compression algorithms. In addition to compression & decompression speed, measure compression ratio!”";Which quantity should be measured in addition to compression and decompression speed?;“In addition to compression & decompression speed, measure compression ratio!”;;;;;
+Alternative for bonus points: instead of sorting, you can go for compression: make the functions compress and decompress the list using 10 different classic string compression algorithms. In addition to compression & decompression speed, measure compression ratio!”";Which quantity should be measured in addition to compression and decompression speed?;“In addition to compression & decompression speed, measure compression ratio!”;y;y;y;y;
 j09;agents-week-3#slide-41;"“Keeping cost under control
 Route: a small model for the experts and routing, a large one only where it matters
 Cache: keep the static part of the prompt (system prompt, tools) first and identical, so providers can cache it
 Budget: maximum steps, tokens and seconds per request
 Trim: compact tool results and history
 Measure it
-Report cost per successful task next to quality in your evaluation. A system that is 2% better at 10× the price is a design decision, not an improvement.”";Why does the self-study method recommend building small AI projects?;“Cache: keep the static part of the prompt (system prompt, tools) first and identical, so providers can cache it”;;;;;
+Report cost per successful task next to quality in your evaluation. A system that is 2% better at 10× the price is a design decision, not an improvement.”";Why does the self-study method recommend building small AI projects?;“Cache: keep the static part of the prompt (system prompt, tools) first and identical, so providers can cache it”;n;n;n;n;
 j10;agents-week-2#slide-25;"“Hybrid search: sparse plus dense
 Sparse (BM25)
 Exact words. Strong on codes, names, numbers and rare terms.
@@ -89,7 +89,7 @@ Weak on paraphrases: ""sick"" versus ""illness"".
 Dense (embeddings)
 Meaning. Strong on paraphrases and questions in other words.
 Weak on exact identifiers.
-Run both and fuse the rankings. Each covers the other's blind spot.”";What type of term is difficult for dense search to match?;“Run both and fuse the rankings.”;;;;;
+Run both and fuse the rankings. Each covers the other's blind spot.”";What type of term is difficult for dense search to match?;“Run both and fuse the rankings.”;y;n;y;n;
 j11;mlops#slide-50;"“Deployment
 Scaling Considerations
 Horizontal Scaling
@@ -102,11 +102,11 @@ GPU Optimization
 Batch requests, use GPU-optimized formats
 Ka~
 Karel de Grote
-Hogeschool”";Which irreversible actions should require human approval?;“Cache frequent predictions (Redis)”;;;;;
+Hogeschool”";Which irreversible actions should require human approval?;“Cache frequent predictions (Redis)”;n;n;n;n;
 j12;llms-3#slide-9;"“What is Fine-Tuning? 3 Types
 1. Self-Supervised – e.g.: adding new documents
 2. Supervised Learning – e.g.: feed good examples of Q&A
-3. Reinforcement Learning – e.g.: RLHF – how ChatGPT was trained!”";What is an example of self-supervised fine-tuning?;“Supervised Learning – e.g.: feed good examples of Q&A”;;;;;
+3. Reinforcement Learning – e.g.: RLHF – how ChatGPT was trained!”";What is an example of self-supervised fine-tuning?;“Supervised Learning – e.g.: feed good examples of Q&A”;y;n;y;n;
 j13;recommender-systems#slide-23;"“Multiple ways to recommend: Collaborative filtering
 Recommend using patterns in user-item interactions
 Two classical approaches we cover:
@@ -119,7 +119,7 @@ Recommend items using user-item interactions
 Watched by both users
 Similar users
 Recommend to user
-Watched by user”";What does user-based collaborative filtering look for?;“Item-based: Find items treated similarly”;;;;;
+Watched by user”";What does user-based collaborative filtering look for?;“Item-based: Find items treated similarly”;y;n;y;n;
 j14;llms-6#slide-12;"“How To Self Study AI FAST – Tina Huang
 https://www.youtube.com/watch?v=0zi-CG_iB6w
 00:00 🧑‍🎓 Introduction to Learning AI
@@ -144,7 +144,7 @@ https://www.youtube.com/watch?v=0zi-CG_iB6w
 - Resource suggestions for deep learning are shared.
 11:25 🛠️ Building AI Projects
 - Advice on starting to build AI projects, contributing to open-source AI models, and fine-tuning existing models.
-- Emphasis on practical application and not getting overwhelmed with too many resources.”";Which practical activities can help someone start building AI projects?;“- The Rinnegan Method is introduced as a way to learn AI incrementally by starting with the basics and progressively building knowledge.”;;;;;
+- Emphasis on practical application and not getting overwhelmed with too many resources.”";Which practical activities can help someone start building AI projects?;“- The Rinnegan Method is introduced as a way to learn AI incrementally by starting with the basics and progressively building knowledge.”;y;n;y;n;
 j15;mlops#slide-38;"“Deployment
 FastAPI
 Part 2: Model Deployment Patterns
@@ -161,7 +161,7 @@ Process continuous data streams
 Kd
 Examples: Anomaly detection, real-time monitoring
 Karel de
-Hogesch”";What kinds of terms does sparse BM25 search handle well?;“Process continuous data streams”;;;;;
+Hogesch”";What kinds of terms does sparse BM25 search handle well?;“Process continuous data streams”;n;n;n;n;
 j16;llms-3#slide-15;"“What is RAG?
 At a high level, RAG (Retrieval-Augmented Generation)
 is basically:
@@ -177,7 +177,7 @@ User question
 ↓ Relevant documents /passages
 ↓ Prompt = question + retrieved context
 ↓ LLM
-↓ Answer”";What is the first step of retrieval-augmented generation?;“Retrieve relevant information from some corpus”;;;;;
+↓ Answer”";What is the first step of retrieval-augmented generation?;“Retrieve relevant information from some corpus”;y;y;y;y;
 j17;agents-project#slide-3;"“THE PROJECT
 Must have
 1. An agentic core: tools in a loop, with limits
@@ -189,12 +189,12 @@ Must have
 7. Security: threat model, a defence, attack cases, approval for side effects
 8. Engineering: README, AGENTS.md, lock file, tests, one-command start
 9. Ownership: AI-usage statement; both of you explain every line
-Requirements”";What security work does the project require?;“Security: threat model, a defence, attack cases, approval for side effects”;;;;;
+Requirements”";What security work does the project require?;“Security: threat model, a defence, attack cases, approval for side effects”;y;y;y;y;
 j18;llms-2#slide-4;"“What is Prompt Engineering?
 1. Prompt Engineering is “the means by which LLMs are programmed with prompts.” [1]
 2. Prompt Engineering is “an empirical art of composing and formatting the prompt to maximize a model’s performance on a desired task.” [2]
 3. “language models… want to complete documents, and so you can trick them into performing tasks just by arranging fake documents.” [3]
------ [1] arXiv:2302.11382 [cs.SE] [2] arXiv:2106.09685 [cs.CL] [3] State of GPT by Andrej Karpathy at Microsoft Build 2023”";How does the first definition explain prompt engineering for LLMs?;“Prompt Engineering is “an empirical art of composing and formatting the prompt to maximize a model’s performance on a desired task.” [2]”;;;;;
+----- [1] arXiv:2302.11382 [cs.SE] [2] arXiv:2106.09685 [cs.CL] [3] State of GPT by Andrej Karpathy at Microsoft Build 2023”";How does the first definition explain prompt engineering for LLMs?;“Prompt Engineering is “an empirical art of composing and formatting the prompt to maximize a model’s performance on a desired task.” [2]”;y;n;y;n;
 j19;agents-week-2#slide-36;"“Two questions, two kinds of metrics
 Did we find it?
 Retrieval metrics, on a set of questions with the known right chunk:
@@ -205,9 +205,9 @@ Did we use it well?
 Generation metrics, usually judged by an LLM (week 3):
 faithfulness: every claim supported by the retrieved text
 answer relevance: does it answer the question?
-context precision: how much of the context was useful?”";What question does context precision ask about the retrieved content?;“context precision: how much of the context was useful?”;;;;;
+context precision: how much of the context was useful?”";What question does context precision ask about the retrieved content?;“context precision: how much of the context was useful?”;y;y;y;y;
 j20;llms-5#slide-23;"“Future Directions and Trends
-• Increased Modality Support: While current multimodal LLMs primarily focus on integrating text, images, and sometimes audio, future research is likely to explore incorporating a wider range of modalities. This could include video, 3D data, sensor data, and even virtual or augmented reality inputs. Handling diverse modalities will enable more natural and comprehensive human-machine interactions. • Self-Supervised Multimodal Learning: Self-supervised learning has been a game-changer for unimodal models, allowing them to learn rich representations from vast amounts of unlabeled data. Future research is likely to explore self-supervised learning techniques specifically tailored for multimodal data, leading to more powerful multimodal representations without relying on extensive annotated datasets. • Enhanced Reasoning and Grounding: Current MLMs excel at processing information, but the next step is true multimodal reasoning. Imagine an LLM that analyzes a medical image, reads a patient's medical history, and generates a diagnosis with explanations – that's the power of future multimodal reasoning. • Focus on Explainability and Trust: As MLMs become more complex, ensuring explainability and trust will be paramount. Users will need to understand how these models arrive at their outputs, especially in critical domains like healthcare and finance. • Challenges and Considerations: While the potential of multimodal LLMs is vast, challenges such as the need for extensive and diverse datasets for training, ethical concerns regarding sensitive data handling, and high computational requirements remain significant considerations in the development and deployment of these models.”";How does the server turn docstrings and type hints into tool metadata?;“Users will need to understand how these models arrive at their outputs, especially in critical domains like healthcare and finance.”;;;;;
+• Increased Modality Support: While current multimodal LLMs primarily focus on integrating text, images, and sometimes audio, future research is likely to explore incorporating a wider range of modalities. This could include video, 3D data, sensor data, and even virtual or augmented reality inputs. Handling diverse modalities will enable more natural and comprehensive human-machine interactions. • Self-Supervised Multimodal Learning: Self-supervised learning has been a game-changer for unimodal models, allowing them to learn rich representations from vast amounts of unlabeled data. Future research is likely to explore self-supervised learning techniques specifically tailored for multimodal data, leading to more powerful multimodal representations without relying on extensive annotated datasets. • Enhanced Reasoning and Grounding: Current MLMs excel at processing information, but the next step is true multimodal reasoning. Imagine an LLM that analyzes a medical image, reads a patient's medical history, and generates a diagnosis with explanations – that's the power of future multimodal reasoning. • Focus on Explainability and Trust: As MLMs become more complex, ensuring explainability and trust will be paramount. Users will need to understand how these models arrive at their outputs, especially in critical domains like healthcare and finance. • Challenges and Considerations: While the potential of multimodal LLMs is vast, challenges such as the need for extensive and diverse datasets for training, ethical concerns regarding sensitive data handling, and high computational requirements remain significant considerations in the development and deployment of these models.”";How does the server turn docstrings and type hints into tool metadata?;“Users will need to understand how these models arrive at their outputs, especially in critical domains like healthcare and finance.”;n;n;n;n;
 j21;agents-week-3#slide-9;"“Why multi-agent systems fail
 Specification
 Vague roles, missing stop conditions, ignored constraints.
@@ -216,19 +216,19 @@ Lost context in hand-offs, agents ignoring each other's input, duplicated work.
 Verification
 No one checks the result, or the check is too weak.
 After Cemri et al., Why do multi-agent LLM systems fail? (2025), who classified failures in over a hundred traces of popular frameworks.
-Most fixes are design fixes: clearer roles, explicit hand-off contracts, a real verification step.”";How do hybrid recommenders use multiple signals?;“Most fixes are design fixes: clearer roles, explicit hand-off contracts, a real verification step.”;;;;;
+Most fixes are design fixes: clearer roles, explicit hand-off contracts, a real verification step.”";How do hybrid recommenders use multiple signals?;“Most fixes are design fixes: clearer roles, explicit hand-off contracts, a real verification step.”;n;n;n;n;
 j22;llms-4#slide-12;"“2.1. LLM Use Cases and Implementation Insights
 https://lembergsolutions.com/blog/large-language-model-use-cases-and-implementation-insights
 Key benefits of large language models
 • Delegation of routine tasks to LLMs
 • Improved data processing capabilities
 • Automation of content generation
-• Enhanced interactions with customers”";How can LLMs reduce the burden of routine work?;“• Automation of content generation”;;;;;
+• Enhanced interactions with customers”";How can LLMs reduce the burden of routine work?;“• Automation of content generation”;y;y;y;y;
 j23;llms-4#slide-17;"“2.4. Challenges of large language model use cases
 • Biases within training datasets
 • Poor performance with new data (overfitting)
 • Data security issues
-• Compliance with industry standards”";What information does an A2A agent card publish?;“• Biases within training datasets”;;;;;
+• Compliance with industry standards”";What information does an A2A agent card publish?;“• Biases within training datasets”;n;n;n;n;
 j24;agents-week-3#slide-14;"“An evaluator–optimiser as a graph
 loop.py
 class State(TypedDict): question: str drafts: Annotated[list[str], operator.add] 1
@@ -237,4 +237,4 @@ def route(state: State) -> str: 2 return ""done"" if state[""score""] >= 4 or le
 g = StateGraph(State) g.add_node(""write"", write) # returns {""drafts"": [new_draft]} g.add_node(""review"", review) # returns {""score"": ...} g.add_edge(START, ""write"") g.add_edge(""write"", ""review"") g.add_conditional_edges(""review"", route, {""revise"": ""write"", ""done"": END}) app = g.compile(checkpointer=InMemorySaver()) 3 app.invoke({""question"": q, ""drafts"": []}, {""configurable"": {""thread_id"": ""1""}})
 A reducer: updates to drafts are appended, not overwritten. 1
 A conditional edge is ordinary Python. The loop has a hard limit. 2
-With a checkpointer every step is saved per thread: resume, inspect, time-travel. 3”";How does a reducer handle a list of drafts?;“A reducer: updates to drafts are appended, not overwritten.”;;;;;
+With a checkpointer every step is saved per thread: resume, inspect, time-travel. 3”";How does a reducer handle a list of drafts?;“A reducer: updates to drafts are appended, not overwritten.”;y;y;y;y;

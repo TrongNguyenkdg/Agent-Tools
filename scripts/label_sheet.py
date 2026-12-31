@@ -2,10 +2,10 @@
 # requires-python = ">=3.12"
 # dependencies = ["openpyxl==3.1.5"]
 # ///
-"""Label the judge sample in Excel. Each student gets a separate file and cannot see the other's labels.
+"""Our Excel sheet for the judge sample. The CSV itself is hard to read, because some slides have 25 lines of text.
 
-    uv run --script scripts/label_sheet.py make    create one Excel file per student
-    uv run --script scripts/label_sheet.py save    copy the labels into data/judge_labels.csv
+    uv run --script scripts/label_sheet.py make    turn the sample into data/judge_labels.xlsx
+    uv run --script scripts/label_sheet.py save    copy our labels into data/judge_labels.csv
 """
 
 import argparse
@@ -19,17 +19,17 @@ from openpyxl.styles import Alignment, Border, Font, PatternFill, Side
 from openpyxl.worksheet.datavalidation import DataValidation
 
 DATA = Path(__file__).parent.parent / "data"
-SHEET = DATA / "judge_labels.csv"
-STUDENTS = (1, 2)
+SAMPLE = DATA / "judge_labels.csv"
+WORKBOOK = DATA / "judge_labels.xlsx"
 
-# Title and width of each column. The order must match the row that write_pairs adds.
+# Title and width of each column, in the same order as the values in write_pairs.
 COLUMNS = [
     ("Pair", 6),
     ("Slide", 15),
     ("Text on the slide", 84),
     ("Question", 28),
     ("Answer", 34),
-    ("Answerable?\nThe slide has what you need to answer the question.", 17),
+    ("Answerable?\nThe slide has what a student needs to answer the question.", 17),
     ("Correct?\nThe answer is right and it answers this question.", 17),
     ("Notes (optional)", 20),
 ]
@@ -40,12 +40,10 @@ DARK = PatternFill("solid", fgColor="143B52")
 LINE = Border(bottom=Side(style="thin", color="BFBFBF"))
 
 GUIDE = [
-    ("How to label", True),
-    ("1. Go to the sheet “Labels” at the bottom of the window.", False),
-    ("2. Read the slide, the question and the answer. Use only the slide, not what you already know.", False),
-    ("3. Choose y or n in the two yellow cells. A cell turns white when it is filled in.", False),
-    ("4. Work alone. Do not discuss the pairs before both of you are done.", False),
-    ("5. Save and close the file. Do not change the pair numbers.", False),
+    ("How we label", True),
+    ("The sheet “Labels” has 24 pairs. We fill in the two yellow columns together, with y or n.", False),
+    ("Only the slide counts, not what we already know about the subject.", False),
+    ("A yellow cell turns white when it has a label.", False),
     ("Three examples (not from the sample)", True),
     ("Slide: “A token is a piece of text, often part of a word.”", False),
     ("Question “What is a token?”, answer “A piece of text, often part of a word.”  →  answerable y, correct y", False),
@@ -54,12 +52,8 @@ GUIDE = [
 ]
 
 
-def workbook_path(student: int) -> Path:
-    return DATA / f"judge_labels_student{student}.xlsx"
-
-
-def read_sheet() -> list[dict]:
-    with SHEET.open(encoding="utf-8-sig", newline="") as file:
+def read_sample() -> list[dict]:
+    with SAMPLE.open(encoding="utf-8-sig", newline="") as file:
         return list(csv.DictReader(file, delimiter=";"))
 
 
@@ -106,12 +100,12 @@ def write_pairs(book: Workbook, pairs: list[dict]) -> None:
     labels = f"F{FIRST_ROW}:G{FIRST_ROW + len(pairs) - 1}"
     # A list with two choices prevents typing mistakes such as "yess".
     choice = DataValidation(type="list", formula1='"y,n"', allow_blank=True, showErrorMessage=True,
-                            errorTitle="Label", error="Choose y or n.")
+                            errorTitle="Label", error="A label is y or n.")
     sheet.add_data_validation(choice)
     choice.add(labels)
-    # Empty label cells are yellow, so you can see what is still open.
+    # Empty label cells are yellow, so the open ones are easy to see.
     sheet.conditional_formatting.add(labels, FormulaRule(formula=[f"ISBLANK(F{FIRST_ROW})"], fill=YELLOW))
-    # The titles stay visible while you scroll. The print settings keep all columns on one page.
+    # The titles stay visible while scrolling. The print settings keep all columns on one page.
     sheet.freeze_panes = f"A{FIRST_ROW}"
     sheet.page_setup.orientation = "landscape"
     sheet.page_setup.paperSize = sheet.PAPERSIZE_A4
@@ -121,62 +115,52 @@ def write_pairs(book: Workbook, pairs: list[dict]) -> None:
 
 
 def make() -> None:
-    """Create both files. An existing file may hold labels, so it is never replaced."""
-    pairs = read_sheet()
-    for student in STUDENTS:
-        path = workbook_path(student)
-        if path.exists():
-            print(f"{path.name} already exists, so it stays as it is.")
-            continue
-        book = Workbook()
-        write_guide(book)
-        write_pairs(book, pairs)
-        book.save(path)
-        print(f"Created data/{path.name}")
+    """Create the Excel file. An existing file may hold labels, so it is never replaced."""
+    if WORKBOOK.exists():
+        raise SystemExit(f"{WORKBOOK.name} already exists, so it stays as it is.")
+    book = Workbook()
+    write_guide(book)
+    write_pairs(book, read_sample())
+    book.save(WORKBOOK)
+    print(f"Created data/{WORKBOOK.name}")
 
 
-def read_student(student: int) -> dict[str, tuple[str, str, str]]:
-    """Read the two labels and the note for every pair in one student's file."""
-    sheet = load_workbook(workbook_path(student))["Labels"]
+def read_labels() -> dict[str, tuple[str, str, str]]:
+    """Read the two labels and the note of every pair from the Excel file."""
+    if not WORKBOOK.exists():
+        raise SystemExit(f"There is no data/{WORKBOOK.name}. The make command creates it.")
     found = {}
-    for row in sheet.iter_rows(min_row=FIRST_ROW, values_only=True):
+    for row in load_workbook(WORKBOOK)["Labels"].iter_rows(min_row=FIRST_ROW, values_only=True):
         if not row[0]:
             continue
         answerable, correct, note = (str(value or "").strip() for value in row[5:8])
         answerable, correct = answerable.lower(), correct.lower()
-        if answerable not in ("y", "n", "") or correct not in ("y", "n", ""):
-            raise SystemExit(f"Student {student}, pair {row[0]}: use y or n.")
+        # Stop before writing anything, so a half-filled sheet cannot replace finished labels.
+        if answerable not in ("y", "n") or correct not in ("y", "n"):
+            raise SystemExit(f"Pair {row[0]} has no y or n in both columns. Nothing was saved.")
         found[row[0]] = answerable, correct, note
     return found
 
 
 def save() -> None:
-    """Copy the labels into the CSV that the score command reads. The slides and questions stay the same."""
-    pairs = read_sheet()
-    notes = {pair["id"]: [] for pair in pairs}
-    for student in STUDENTS:
-        if not workbook_path(student).exists():
-            print(f"Student {student}: no file, so these columns stay as they are.")
-            continue
-        labels = read_student(student)
-        if set(labels) != set(notes):
-            raise SystemExit(f"Student {student}: the pair numbers do not match {SHEET.name}.")
-        for pair in pairs:
-            answerable, correct, note = labels[pair["id"]]
+    """Copy our labels into the CSV that the score command reads. The slides and questions stay the same."""
+    pairs = read_sample()
+    labels = read_labels()
+    if set(labels) != {pair["id"] for pair in pairs}:
+        raise SystemExit(f"The pair numbers do not match {SAMPLE.name}. Nothing was saved.")
+    for pair in pairs:
+        answerable, correct, note = labels[pair["id"]]
+        # The CSV has columns for two students. We label together, so both get the same label.
+        for student in (1, 2):
             pair[f"student{student}_answerable"] = answerable
             pair[f"student{student}_correct"] = correct
-            if note:
-                notes[pair["id"]].append(f"student {student}: {note}")
-        done = sum(bool(answerable and correct) for answerable, correct, _ in labels.values())
-        print(f"Student {student}: {done} of {len(pairs)} pairs labelled.")
-    for pair in pairs:
-        pair["notes"] = " | ".join(notes[pair["id"]]) or pair["notes"]
+        pair["notes"] = note or pair["notes"]
 
-    with SHEET.open("w", encoding="utf-8-sig", newline="") as file:
+    with SAMPLE.open("w", encoding="utf-8-sig", newline="") as file:
         writer = csv.DictWriter(file, fieldnames=list(pairs[0]), delimiter=";")
         writer.writeheader()
         writer.writerows(pairs)
-    print(f"Saved in data/{SHEET.name}. Next: uv run --locked python -m companion.judge score")
+    print(f"Saved {len(pairs)} labelled pairs in data/{SAMPLE.name}")
 
 
 def main() -> None:
@@ -187,7 +171,7 @@ def main() -> None:
         make() if command == "make" else save()
     except PermissionError as err:
         # Windows locks a file while Excel has it open.
-        raise SystemExit(f"Close {Path(err.filename).name} in Excel and try again.")
+        raise SystemExit(f"{Path(err.filename).name} is still open in Excel.")
 
 
 if __name__ == "__main__":

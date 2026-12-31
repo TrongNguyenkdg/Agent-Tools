@@ -19,8 +19,7 @@ __pycache__/
 .coverage
 htmlcov/
 
-# Share the reviewed lecture Markdown and the prebuilt search index.
-# Keep original slide exports and interrupted imports outside Git.
+# Git has the text of the lectures and the search index, but not the original slides.
 /slides/
 *.odp
 /data/lectures/*.tmp
@@ -42,5 +41,5 @@ Thumbs.db
 ~$*.docx
 ~$*.xlsx
 
-# Each student labels in their own Excel file. The labels are shared through data/judge_labels.csv.
-/data/judge_labels_student*.xlsx
+# Our Excel file for labelling. The labels themselves are in data/judge_labels.csv.
+/data/judge_labels*.xlsx
