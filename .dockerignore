@@ -17,7 +17,6 @@ data/judge_labels.csv
 *.pdf
 *.docx
 eval_rows*.jsonl
-rows_to_check.txt
 mlruns/
 mlartifacts/
 runs/
