@@ -38,7 +38,7 @@ The student asked what describes a tool to the model. The agent asked and answer
 
 ## Lecture evaluation, final run
 
-The [final run](runs/lecture_rows.jsonl) used commit `2a4a042` and 40 cases. On cases l01 to l30 the agent passed 57 of 90 attempts, up from 27, and the baseline passed 43, up from 40. On the ten held-out cases the agent passed 15 of 30 and the baseline 24. We did not change the system after reading these results, so the failures below are open.
+The [final run](runs/lecture_rows.jsonl) used commit `2a4a042` and 40 cases. On cases l01 to l30 the agent passed 57 of 90 attempts, up from 27, and the baseline passed 43, up from 40. On the ten held-out cases the agent passed 15 of 30 and the baseline 24. The failures below come from that version. [What we changed next](#what-we-changed-after-the-final-run) explains which ones we fixed.
 
 ### 6. A slide title answered a question about testing
 
@@ -61,6 +61,35 @@ The writer received a second attempt in 32 of 120 runs. Three led to a displayed
 **Baseline, l36, attempt 1** · `tr-9eaf3c6044ec18cfe896b225e9601818`
 
 The baseline copied the definition of Hydra correctly without the “•” at the start of the line. The check requires the complete line, so the answer was withheld. This affects nine baseline attempts in l24, l29 and l36. The agent avoids it because it can select a passage by number after a failed quote. Ignoring the bullet mark would raise the baseline to 76 of 120.
+
+### What we changed after the final run
+
+We looked at all 48 failed agent attempts and sorted them by cause. In 15 of them the question was right but the student never saw it. For 12 of those 15, the verifier had answered correctly and our own code misread its reply. For the other 3 it copied the wrong line, and that can still happen. In 12 more attempts the right slide never reached the writer.
+
+| What went wrong | What we did | Where to look |
+|---|---|---|
+| The verifier copied two neighbouring lines and the code accepted only one (failure 7) | Accept neighbouring lines, as long as every line is on the slide | `cited_passages` in [verifier.py](../companion/verifier.py) |
+| A correct quote was withheld because the “•” was missing (failure 9) | Ignore the bullet mark when comparing quotes | `grounded_in` in [evidence.py](../companion/evidence.py) |
+| The agent shortened “What is an agent?” to “agent” and missed the slide | Ask it to search with the student's own words, and return six slides instead of four | `run_agent` in [agent.py](../companion/agent.py), `search_material` in [tools.py](../companion/tools.py) |
+| The second attempt helped one case and doubled the waiting time (failure 8) | Remove it. A rejected draft now ends the attempt | `run_agent` in [agent.py](../companion/agent.py) |
+
+With the student's words and six slides, search finds the reference slide for 39 of 40 cases, against 36 with four slides. On the 261 bank questions, which we did not use for this choice, it went from 237 to 245. Six slides can be too much text for the 4,096 tokens that Ollama gives the model by default. The search therefore drops slide six, and then slide five, when the text is longer than 6,000 characters.
+
+**Does the new matching let wrong answers through?** We asked the verifier 24 bank questions and then offered every other line on the slide as a wrong answer, 502 in total. The old and the new code both accepted 5 of them. The new code accepted 21 of the 24 right answers, the old code 19. We also asked 20 questions about the wrong slide. There the new code found a line in 3 cases and the old code in 2. [Numbers](runs/verifier_prompts.json)
+
+**What we tried and did not keep.** In failures 5 and 6 the answer is true but does not help the student, so we wanted the verifier to see the student's request. We tried this on 37 saved drafts. 16 of them pass our reference checks and 21 do not.
+
+| Verifier prompt | Good drafts kept | Failing drafts shown |
+|---|---:|---:|
+| The current prompt | 16 of 16 | 12 of 21 |
+| With an extra line: does this fit the request? | 12 of 16 | 8 of 21 |
+| Answer the student's request instead of the draft's question | 13 of 16 | 7 of 21 |
+
+The extra line did not catch any wrong draft that the quote check had missed. The only draft it stopped on its own was a correct one, in l38. For l33 it even agreed that “Test it before an agent touches it” explains how to test a server. The other prompt stops more failing drafts but also loses good ones, and some failing drafts are fair answers from another slide. We kept the current prompt, so failures 5 and 6 are still open.
+
+If you regrade the saved final run with the current code, the pass rates stay the same. The nine baseline answers without a “•” are now listed as withheld but correct.
+
+Each rejection now also stores a reason in plain words, for example “the verifier chose a line outside the writer's quote”. The command line and the trace both show it.
 
 ### Limits of the checks
 

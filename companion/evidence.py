@@ -5,7 +5,7 @@ from collections.abc import Iterable
 
 from companion.campus import COURSES
 from companion.contracts import Question, SectionHit
-from companion.verifier import adds_information, key_words
+from companion.verifier import adds_information, key_words, without_bullets
 
 # Trust catalogue identifiers even when the cited passage uses only the course name.
 COURSE_CODES = {course["code"].casefold() for course in COURSES}
@@ -59,7 +59,11 @@ def grounded_in(answer: str, source: str, *, slide: bool = False) -> bool:
     # A slide can have a heading followed by a bullet. Keep the line boundaries
     # so a quotation can span both, while still rejecting a fragment inside a line.
     if slide:
-        text = "\n".join(" ".join(line.split()) for line in source.casefold().splitlines())
+        quote = " ".join(without_bullets(quote).split())
+        if not quote:
+            return False
+        lines = without_bullets(source).casefold().splitlines()
+        text = "\n".join(" ".join(line.split()) for line in lines)
         passage = re.escape(quote).replace(r"\ ", r"[ \n]")
         ending = r"(?=$|\s)" if quote.endswith((".", "!", "?")) else r"(?=\.?\n|\. |\.?$)"
         return bool(re.search(r"(?:^|[.!?] |\n)" + passage + ending, text))

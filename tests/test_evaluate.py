@@ -56,7 +56,7 @@ def test_lecture_evaluation_uses_fresh_drafts_and_a_searching_baseline(tmp_path,
     item = search_questions("mcp")[0]
     lookup = reply(tool_calls=[call("get_slide", '{"section_id":"agents-week-2#slide-4"}')])
     draft = item.model_dump_json()
-    model = ScriptedLLM([lookup, draft, "7", lookup, draft, "NOT_IN_SOURCE", draft, draft])
+    model = ScriptedLLM([lookup, draft, "7", lookup, draft, "NOT_IN_SOURCE", draft])
     path = tmp_path / "rows.jsonl"
 
     async def compare():
@@ -74,7 +74,7 @@ def test_lecture_evaluation_uses_fresh_drafts_and_a_searching_baseline(tmp_path,
     assert (summary["displayed"], summary["displayed_failing"], summary["withheld_passing"]) == (1, 0, 1)
     prompt = model.completions.calls[-1]["messages"][0]["content"]
     # The prompt holds the search results, including slides that are not the reference answer.
-    assert "[agents-week-2#slide-4]" in prompt and prompt.count("#slide-") == 4
+    assert "[agents-week-2#slide-4]" in prompt and prompt.count("#slide-") == tools.SLIDES_PER_SEARCH
 
 
 def test_the_case_file_has_attack_cases_with_forbidden_text():

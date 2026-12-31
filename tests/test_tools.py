@@ -75,6 +75,21 @@ def test_search_regulations_caps_the_number_of_results(fake_search):
     assert len(tools.search_regulations("exam", k=500)) <= tools.MAX_RESULTS
 
 
+def test_search_material_drops_extra_slides_that_would_fill_the_context(monkeypatch):
+    from types import SimpleNamespace
+
+    def lengths(*sizes):
+        hits = [{"id": f"demo#slide-{n}", "source": "Demo", "text": "x" * size} for n, size in enumerate(sizes, 1)]
+        index = SimpleNamespace(search=lambda query, k: hits[:k], embedding_tokens=0)
+        monkeypatch.setattr(tools, "_lecture_retriever", index)
+        return [len(hit.text) for hit in tools.search_material("demo")]
+
+    assert lengths(*[400] * 8) == [400] * 6
+    # The two lowest-ranked slides give way. The first four always stay.
+    assert lengths(400, 400, 400, 400, 6000, 400) == [400] * 4
+    assert lengths(6000, 6000, 400, 400, 400, 400) == [6000, 6000, 400, 400]
+
+
 def test_search_courses_rejects_a_year_that_does_not_exist():
     # Reject invalid filters rather than treating them as empty searches.
     with pytest.raises(ToolError, match="1, 2 or 3"):

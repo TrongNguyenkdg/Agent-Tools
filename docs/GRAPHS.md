@@ -30,11 +30,10 @@ flowchart TD
     B --> C{"Code checks: citation, exact quote, topic, safety"}
     C -->|Fail| X["Withhold and record the reason"]
     C -->|Pass| D["Verifier sees the question and slide, not the answer"]
-    D --> E["Verifier answers and copies one line"]
-    E --> F{"Is the line on the slide and inside the quote?"}
+    D --> E["Verifier answers and copies the supporting lines"]
+    E --> F{"Are the lines on the slide and inside the quote?"}
     F -->|Yes| G["Show question, answer and slide ID"]
-    F -->|No, first time| B
-    F -->|No, second time| X
+    F -->|No| X
 ```
 
 # Workshop graphs

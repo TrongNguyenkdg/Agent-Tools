@@ -22,7 +22,13 @@ uv run --locked python -m companion.evaluate --course
 
 The evaluator prints the experiment folder. Confirm 120 rows per approach and three attempts for every case. Repeating the command resumes incomplete work. Use `--fresh` for a new comparison with the same configuration. A change to the model, code, dataset, lockfile or tracking store starts a different experiment.
 
-Report the held-out result separately. Cases l31 to l40 were written after the first run guided changes to the verifier, so only they test the system on new requests. If you change the system after reading them, write new cases for the next comparison.
+Report the held-out result separately. A held-out case is one that nobody used to improve the system. Cases l31 to l40 had that role in the saved final run. We have read their results and changed the system since then, so they no longer count as new.
+
+Before the next final run:
+
+1. Write ten new cases, l41 to l50, in [lecture_cases.jsonl](../data/lecture_cases.jsonl). Copy the shape of an existing line and look up the slide yourself.
+2. Set `FIRST_HELD_OUT = "l41"` in [evaluate.py](../companion/evaluate.py).
+3. Commit both changes, and only then start the evaluation. The commit shows that the cases existed before the results.
 
 Check `eval_results.json` against `eval_rows.jsonl`. A successful task needs a displayed question and a pass from both graders. Count timeouts and rejected drafts as failed attempts. Compare pass^3 first, then latency and token use. The grader and prompt changes make older results unsuitable for measuring this version.
 

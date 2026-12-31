@@ -15,7 +15,7 @@ At the prompt, type `Explain mcp`. The same command accepts a topic directly, fo
 
 1. The CLI asks the MCP server to search the [question bank](data/question_bank.jsonl). It checks up to two matching questions against their cited slides.
 2. If neither candidate passes, the writer uses `search_material` and `get_slide` to generate a new question. Search combines BM25 and embeddings.
-3. The [verifier](companion/verifier.py) receives the question and numbered passages from the slide in a fresh conversation. It chooses the answer independently. The CLI shows the pair only when the line it copies is part of the quoted answer. After a rejection the writer gets one more attempt.
+3. The [verifier](companion/verifier.py) receives the question and numbered passages from the slide in a fresh conversation. It chooses the answer independently. The CLI shows the pair only when the lines it copies are part of the quoted answer. A rejected draft ends the attempt.
 4. For a new verified question, enter `y` to save it or press Enter to cancel. The model cannot write to the bank.
 
 The writer and verifier share the six-call limit and 20,000 chat-token budget. Both use the configured local model. A saved question needs one verification call, even when the bank already contains its answer.
@@ -38,13 +38,13 @@ Try `Explain Devops`. [MLOps slide 6](data/lectures/mlops.md#slide-6) compares s
 uv run --locked python -m companion.evaluate --course
 ```
 
-The [40 cases](data/lecture_cases.jsonl) cover the agents, LLM, MLOps and recommender decks and include two attack requests. The evaluator runs each approach three times per case. The agent generates fresh questions without the bank. The single-prompt baseline searches once with the student's request and receives the same number of slides as one agent search. Neither approach is told which slide holds the answer.
+The [40 cases](data/lecture_cases.jsonl) cover the agents, LLM, MLOps and recommender decks and include two attack requests. The evaluator runs each approach three times per case. The agent generates fresh questions without the bank. The single-prompt baseline searches once with the student's request. Both approaches receive up to six slides per search. Neither approach is told which slide holds the answer.
 
 The code checks the cited slide, quotation, topic, reference fact and forbidden text. The verifier rejection rate divides rejected questions by completed verification decisions. The LLM judge is a separate opinion and never changes a pass or a fail.
 
 ### Lecture results
 
-The [final run](docs/runs/lecture_rows.jsonl) used the code in commit `2a4a042` with local Qwen3 8B. Cases l31 to l40 are held out: they were written after the first run guided changes to the system, and neither approach had seen them.
+The [final run](docs/runs/lecture_rows.jsonl) used the code in commit `2a4a042` with local Qwen3 8B. Cases l31 to l40 are held out: they were written after the first run guided changes to the system, and neither approach had seen them. We have changed the search and the verifier since then, so these numbers describe the older version. The [failure analysis](docs/FAILURE_ANALYSIS.md#what-we-changed-after-the-final-run) lists the changes, and the [procedure](docs/PROCEDURE.md) explains how to run the next comparison.
 
 | Metric | Agent | Baseline |
 |---|---:|---:|

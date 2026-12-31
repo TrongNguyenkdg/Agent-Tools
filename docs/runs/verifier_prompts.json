@@ -3,9 +3,82 @@
   "sample": "Bank questions whose slides appear in neither the judge sample nor the lecture cases, seed 5. 24 correct pairs and 20 questions about another slide of the same lecture.",
   "note": "Used to choose the verifier prompt. This is tuning data, not a test result. Every variant uses the corrected comparison, so the original prompt's score here excludes the two-sentence bug.",
   "variants": [
-    {"prompt": "number only (original)", "correct_pairs_accepted": 13, "of": 24, "cited_a_passage_on_a_wrong_slide": 0, "of_wrong_slides": 20, "seconds_per_call": 5.3},
-    {"prompt": "number only, mentions bullets", "correct_pairs_accepted": 10, "of": 24, "cited_a_passage_on_a_wrong_slide": 0, "of_wrong_slides": 20, "seconds_per_call": 3.6},
-    {"prompt": "short answer, then number", "correct_pairs_accepted": 18, "of": 24, "cited_a_passage_on_a_wrong_slide": 4, "of_wrong_slides": 20, "seconds_per_call": 6.4},
-    {"prompt": "short answer, then copied line (chosen)", "correct_pairs_accepted": 19, "of": 24, "cited_a_passage_on_a_wrong_slide": 2, "of_wrong_slides": 20, "seconds_per_call": 8.0}
-  ]
+    {
+      "prompt": "number only (original)",
+      "correct_pairs_accepted": 13,
+      "of": 24,
+      "cited_a_passage_on_a_wrong_slide": 0,
+      "of_wrong_slides": 20,
+      "seconds_per_call": 5.3
+    },
+    {
+      "prompt": "number only, mentions bullets",
+      "correct_pairs_accepted": 10,
+      "of": 24,
+      "cited_a_passage_on_a_wrong_slide": 0,
+      "of_wrong_slides": 20,
+      "seconds_per_call": 3.6
+    },
+    {
+      "prompt": "short answer, then number",
+      "correct_pairs_accepted": 18,
+      "of": 24,
+      "cited_a_passage_on_a_wrong_slide": 4,
+      "of_wrong_slides": 20,
+      "seconds_per_call": 6.4
+    },
+    {
+      "prompt": "short answer, then copied line (chosen)",
+      "correct_pairs_accepted": 19,
+      "of": 24,
+      "cited_a_passage_on_a_wrong_slide": 2,
+      "of_wrong_slides": 20,
+      "seconds_per_call": 8.0
+    }
+  ],
+  "request_check": {
+    "sample": "37 distinct saved drafts from lecture_rows.jsonl that pass the code checks: all 21 that fail a reference check and 16 of the 48 that pass.",
+    "note": "Used to decide whether the verifier should see the student's request. Tuning data, not a test result.",
+    "variants": [
+      {
+        "prompt": "current (chosen)",
+        "passing_drafts_kept": 16,
+        "of": 16,
+        "failing_drafts_shown": 12,
+        "of_failing": 21
+      },
+      {
+        "prompt": "extra line: does the passage fit the request",
+        "passing_drafts_kept": 12,
+        "of": 16,
+        "failing_drafts_shown": 8,
+        "of_failing": 21
+      },
+      {
+        "prompt": "answer the request instead of the question",
+        "passing_drafts_kept": 13,
+        "of": 16,
+        "failing_drafts_shown": 7,
+        "of_failing": 21
+      }
+    ]
+  },
+  "matching_check": {
+    "sample": "The same 24 correct bank pairs and 20 questions about another slide. For each of the 24 questions, every other line and pair of neighbouring lines on the slide was offered as a wrong answer.",
+    "right_answers": 24,
+    "right_accepted": {
+      "old": 19,
+      "new": 21
+    },
+    "wrong_answers": 502,
+    "wrong_accepted": {
+      "old": 5,
+      "new": 5
+    },
+    "questions_about_another_slide": 20,
+    "line_cited": {
+      "old": 2,
+      "new": 3
+    }
+  }
 }

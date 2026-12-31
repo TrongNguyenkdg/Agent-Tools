@@ -12,7 +12,7 @@ The companion teaches DAI6 from local slides. The fictional school is a workshop
 
 All seven MCP tools are read-only. The three lecture tools search slides, read a slide by ID and search the question bank. The workshop evaluation writes local results, traces and cached embeddings.
 
-The student command checks saved and newly generated questions against the cited slide. A separate model call sees only the question and numbered slide passages. It answers first, then copies the line that supports its answer. Code accepts the pair when that line is on the slide and inside the quoted answer. A disagreement, missing usage or failed call blocks display and saving. After a rejection the writer gets one more attempt and never sees the verifier's choice.
+The student command checks saved and newly generated questions against the cited slide. A separate model call sees only the question and numbered slide passages. It answers first, then copies the line or consecutive lines that support its answer. Code accepts the pair when those lines are on the slide and inside the quoted answer. A disagreement, missing usage or failed call blocks display and saving and ends the attempt.
 
 The writer and verifier use the same model, so they can make the same mistake. The verifier does not see the student's request, so it cannot notice a correct pair about another subject.
 

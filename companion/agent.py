@@ -195,31 +195,32 @@ def verify_question(result: AgentResult, question: Question, slide: SectionHit, 
     result.steps += 1
     # Show the decision and cost without printing rejected text as study material.
     started = time.perf_counter()
-    selected = None
+    selected = reason = None
     context = trace(name="verify_question", span_type="CHAIN") if trace else nullcontext()
     with context as span:
         if span:
             span.set_inputs({"question": question.question, "slide": slide.id})
         try:
             draft = Draft(question.question, question.answer, question.section_id)
-            decision = verify(draft, slide, llm, model, course=True)
+            decision = verify(draft, slide, llm, model)
         except Exception:
             # A provider failure cannot count as agreement or as a zero-cost call.
             result.tokens = result.input_tokens = result.output_tokens = None
             result.stopped_because = "verifier_error"
         else:
-            selected = decision.answer
+            selected, reason = decision.answer, decision.reason
             if result.charge(decision.tokens, decision.input_tokens, decision.output_tokens, token_budget):
                 result.stopped_because = "answer" if decision.accepted else "verifier_rejected"
                 if decision.accepted:
                     result.question = question
                     result.rejected = None
         if span:
-            span.set_outputs({"decision": result.stopped_because, "selected": selected, "tokens": result.tokens})
+            span.set_outputs({"decision": result.stopped_because, "selected": selected,
+                              "reason": reason, "tokens": result.tokens})
     result.trajectory.append({
         "step": result.steps, "type": "verification", "tool": None, "arguments": None,
         "preview": f"Verifier | {slide.id} | {result.stopped_because}", "selected": selected,
-        "error": result.question is None, "tokens_so_far": result.tokens,
+        "reason": reason, "error": result.question is None, "tokens_so_far": result.tokens,
         "seconds": round(time.perf_counter() - started, 3),
     })
 
@@ -275,16 +276,15 @@ async def run_agent(request: str, *, mcp, llm=None, model: str = MODEL, max_step
     # Separate the student's topic from the rules that govern the response.
     system = SYSTEM
     if course:
-        system = (f"Your first action must be a call to {search} for the requested topic. "
+        # Shortening "What is an agent?" to "agent" hid the slide that defines the term.
+        system = (f"Your first action must be a call to {search}. Copy the student's request word for word "
+                  f"as the query. If no slide answers the request, search again with other words. "
                   f"Use {lookup} for a known ID.\n{COURSE_PROMPT}")
     messages = [{"role": "system", "content": system}, {"role": "user", "content": f"Request: {request}"}]
     # Each step is one model call. Several tools can run within that same step.
     read_sections: dict[str, SectionHit] = {}
     # Give the lecture writer one chance to correct a paraphrase within the same budget.
     correction: SectionHit | None = None
-    # A rejected draft also gets one more attempt. More retries would give a wrong answer
-    # more chances to pass, and every one costs two model calls.
-    retried = False
 
     # Verification also spends a step, so count from the result rather than a separate index.
     while result.steps < max_steps:
@@ -377,9 +377,6 @@ async def run_agent(request: str, *, mcp, llm=None, model: str = MODEL, max_step
                     "tokens_so_far": result.tokens, "seconds": 0.0,
                 })
                 continue
-            # Asking the verifier about the same pair again cannot add evidence.
-            if retried and question == result.rejected:
-                return result
             if reason:
                 result.stopped_because = reason
                 result.rejected = question
@@ -394,21 +391,6 @@ async def run_agent(request: str, *, mcp, llm=None, model: str = MODEL, max_step
             else:
                 result.stopped_because = "answer"
                 result.question = question
-            # A new draft needs one call for the writer and one for the verifier.
-            if (course and not retried and max_steps - result.steps >= 2
-                    and result.stopped_because in ("verifier_rejected", "unanswerable")):
-                retried = True
-                # Withhold the verifier's own choice. Copying it would make the check circular.
-                messages.append({"role": "assistant", "content": msg.content})
-                messages.append({"role": "user", "content": f"A second reader could not confirm this answer from "
-                                 f"{question.section_id}. Choose another passage or slide that directly answers "
-                                 f"the request, or call {search} with different words. Return the same JSON keys."})
-                result.trajectory.append({
-                    "step": result.steps, "tool": None, "arguments": None,
-                    "preview": "Writer | asked for another draft", "error": False,
-                    "tokens_so_far": result.tokens, "seconds": 0.0,
-                })
-                continue
             return result
 
         # The next model call needs the assistant's requests before the matching results.
@@ -522,6 +504,9 @@ def main() -> None:
             print(f"  {status} ({entry['seconds']:.2f}s): {entry['preview']}")
         else:
             print(f"  {entry['preview']}")
+        # Tell the student why the verifier withheld a draft, without showing the draft.
+        if entry.get("reason"):
+            print(f"  Reason: {entry['reason']}")
 
     # Explain each stop reason without displaying a rejected draft as a practice question.
     total = result.tokens if result.tokens is not None else "unknown"

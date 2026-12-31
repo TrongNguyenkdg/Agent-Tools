@@ -169,7 +169,7 @@ def check(pairs: list[Pair], client, path: Path) -> list[dict]:
         slide = slides[pair.item.section_id]
         verdict = judge(pair.item, slide, client)
         draft = Draft(pair.item.question, pair.item.answer, slide.id)
-        accepted = verify(draft, slide, client, MODEL, course=True).accepted
+        accepted = verify(draft, slide, client, MODEL).accepted
         rows.append({"id": pair.id, "kind": pair.kind, "judge_model": JUDGE_MODEL, "verifier_model": MODEL,
                      "verifier_accepted": accepted, "verdict": verdict.model_dump() if verdict else None})
         print(f"{pair.id} {pair.kind:15} verifier={'accept' if accepted else 'reject'} "

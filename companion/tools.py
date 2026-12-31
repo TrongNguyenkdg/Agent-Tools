@@ -17,6 +17,14 @@ from companion.retrieval import LECTURES, Retriever, load_chunks
 CACHE = Path(__file__).parent.parent / ".embeddings.json"
 BANK = LECTURES.parent / "question_bank.jsonl"
 MAX_RESULTS = 10
+# Why six? The right slide was among the first six for 39 of the 40 lecture cases. With four
+# slides it was 36.
+SLIDES_PER_SEARCH = 6
+# Ollama gives the model room for 4,096 tokens by default. A few slides contain a whole page of
+# code (about 6,000 characters), and six of those would push our instructions out. When the text
+# gets too long we drop slide six, then slide five. The first four always stay.
+ALWAYS_RETURNED = 4
+MAX_SEARCH_CHARS = 6000
 YEARS = {1, 2, 3}
 
 # Keep text lookups independent of embeddings so get_section also works offline.
@@ -76,7 +84,7 @@ def lecture_retriever() -> Retriever:
     return _lecture_retriever
 
 
-def search_material(query: str, k: int = 4) -> list[SectionHit]:
+def search_material(query: str, k: int = SLIDES_PER_SEARCH) -> list[SectionHit]:
     """Search the DAI6 lectures by topic. Return slide IDs, lecture titles and slide text."""
     if not query.strip():
         raise ToolError("The query is empty. Give a topic such as 'hybrid search'.")
@@ -84,7 +92,10 @@ def search_material(query: str, k: int = 4) -> list[SectionHit]:
     if _lecture_retriever is not None:
         _lecture_retriever.embedding_tokens = 0
     k = min(max(k, 1), MAX_RESULTS)
-    return [SectionHit(**hit) for hit in lecture_retriever().search(query.strip(), k=k)]
+    hits = [SectionHit(**hit) for hit in lecture_retriever().search(query.strip(), k=k)]
+    while len(hits) > ALWAYS_RETURNED and sum(len(hit.text) for hit in hits) > MAX_SEARCH_CHARS:
+        hits.pop()
+    return hits
 
 
 def get_slide(section_id: str) -> SectionHit:

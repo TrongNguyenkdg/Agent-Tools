@@ -94,8 +94,7 @@ def test_verifier_blocks_unconfirmed_answers(response, reason):
     # An answer about a different part of the same slide must still fail.
     item = tools.search_questions("mcp")[1]
     lookup = reply(tool_calls=[call("get_slide", json.dumps({"section_id": item.section_id}))])
-    # The writer may try once more. Repeating the same draft must not earn a second check.
-    model = ScriptedLLM([lookup, item.model_dump_json(), response, item.model_dump_json()])
+    model = ScriptedLLM([lookup, item.model_dump_json(), response])
     result = run("mcp", model, course=True, token_budget=50)
     assert result.question is None and result.stopped_because == reason
     assert result.rejected == item
@@ -127,18 +126,19 @@ def test_verifier_confirms_a_quote_of_two_sentences():
 
 def test_a_passage_outside_the_quote_or_a_changed_quote_is_not_confirmed():
     from companion.generator import Draft
-    from companion.verifier import confirms
+    from companion.verifier import rejection_reason
 
     slide, choices, first = pass_at_k_choices()
     quote = " ".join(choices[first:first + 2])
     question = PASS_AT_K["question"]
-    assert confirms(choices[first], Draft(question, quote, slide.id), slide.text)
+    assert rejection_reason([choices[first]], Draft(question, quote, slide.id), slide.text) is None
     outside = next(part for part in choices if part.startswith("pass^k:"))
-    assert not confirms(outside, Draft(question, quote, slide.id), slide.text)
+    assert rejection_reason([outside], Draft(question, quote, slide.id), slide.text) is not None
+    assert rejection_reason([], Draft(question, quote, slide.id), slide.text) is not None
     # One changed word must fail, even though the rest of the quotation still matches.
     changed = quote.replace("at least one", "none")
     assert changed != quote
-    assert not confirms(choices[first], Draft(question, changed, slide.id), slide.text)
+    assert rejection_reason([choices[first]], Draft(question, changed, slide.id), slide.text) is not None
 
 
 @pytest.mark.parametrize(("ending", "found"), [
@@ -153,13 +153,65 @@ def test_a_passage_outside_the_quote_or_a_changed_quote_is_not_confirmed():
     ("", False),
 ])
 def test_verifier_accepts_only_a_copied_slide_passage(ending, found):
-    from companion.verifier import cited_passage
+    from companion.verifier import cited_passages
 
     slide, choices, first = pass_at_k_choices()
-    selected = cited_passage(slide.text, f"ANSWER: at least one run succeeds\n{ending}")
-    assert selected == (choices[first] if found else "")
+    selected = cited_passages(slide.text, f"ANSWER: at least one run succeeds\n{ending}")
+    assert selected == ([choices[first]] if found else [])
     # An answer that admits missing evidence cannot be rescued by a copied line.
-    assert cited_passage(slide.text, f"ANSWER: NOT_IN_SOURCE\n{ending}") == ""
+    assert cited_passages(slide.text, f"ANSWER: NOT_IN_SOURCE\n{ending}") == []
+
+
+@pytest.mark.parametrize(("slide_id", "question", "answer", "copied", "accepted"), [
+    # Replies saved from the evaluation. Each was right, but the code accepted one line only.
+    ("recommender-systems#slide-45", "What is the cold start problem?",
+     "Cold start\nNew user: no history. New item: no interactions.",
+     "4. New user: no history. 5. New item: no interactions.", True),
+    ("recommender-systems#slide-39", "What does Recall@K measure for a recommender?",
+     "Recall@K\nOf all relevant items, how many did we retrieve?",
+     "14. Recall@K. Of all relevant items, how many did we retrieve?", True),
+    ("recommender-systems#slide-38", "What are the key characteristics of offline evaluation?",
+     "• Historical data\n• Similar to conventional ML evaluation\n• Train/test split",
+     "3. • Historical data, 4. • Similar to conventional ML evaluation, 5. • Train/test split", True),
+    # The verifier added the heading above the quoted bullet.
+    ("llms-3#slide-15", "What happens to the retrieved passages?",
+     "Take the retrieved passages and put them into the LLM's context along with the user's question.",
+     "11. Augment the prompt • Take the retrieved passages and put them into the LLM's context along with "
+     "the user's question.", True),
+    # A line outside the quote, a skipped line and a changed word all fail.
+    ("recommender-systems#slide-45", "What is the cold start problem?", "New user: no history.",
+     "4. New user: no history. 5. New item: no interactions.", False),
+    ("recommender-systems#slide-38", "What are the key characteristics of offline evaluation?",
+     "• Historical data\n• Similar to conventional ML evaluation\n• Train/test split",
+     "3. • Historical data 5. • Train/test split", False),
+    ("recommender-systems#slide-45", "What is the cold start problem?",
+     "New user: no history. New item: no interactions.",
+     "4. New user: no history. 5. New item: some interactions.", False),
+])
+def test_verifier_may_copy_consecutive_lines(slide_id, question, answer, copied, accepted):
+    from companion import tools
+    from companion.generator import Draft
+    from companion.verifier import cited_passages, rejection_reason
+
+    text = tools.get_slide(slide_id).text
+    # A small model may break the copied text over several lines.
+    for layout in (copied, copied.replace(" 5. ", "\n5. ")):
+        selected = cited_passages(text, f"ANSWER: as copied\nPASSAGE: {layout}")
+        reason = rejection_reason(selected, Draft(question, answer, slide_id), text)
+        assert (reason is None) is accepted, reason
+
+
+def test_a_quote_may_leave_out_the_bullet_mark():
+    from companion import tools
+    from companion.evidence import grounded_in
+
+    # Nine correct baseline answers were withheld because they lacked this character.
+    text = tools.get_slide("mlops#slide-27").text
+    assert "• Stores lightweight pointers in Git" in text
+    for quote in ("Stores lightweight pointers in Git", "• Stores lightweight pointers in Git"):
+        assert grounded_in(quote, text, slide=True)
+    for wrong in ("lightweight pointers in Git", "Stores heavy pointers in Git", "•"):
+        assert not grounded_in(wrong, text, slide=True)
 
 
 def test_a_heading_that_repeats_the_question_is_not_an_answer():
@@ -167,7 +219,7 @@ def test_a_heading_that_repeats_the_question_is_not_an_answer():
     from companion.contracts import Question
     from companion.evidence import output_error
     from companion.generator import Draft
-    from companion.verifier import confirms
+    from companion.verifier import rejection_reason
 
     # The evaluation accepted this slide title as its own answer.
     title = tools.get_slide("llms-2#slide-2")
@@ -177,8 +229,8 @@ def test_a_heading_that_repeats_the_question_is_not_an_answer():
     # Selecting only the heading of a longer quotation does not confirm the definition below it.
     slide = tools.get_slide("mlops#slide-64")
     draft = Draft("What is concept drift?", "Concept Drift\nRelationship between X and y changes", slide.id)
-    assert not confirms("Concept Drift", draft, slide.text)
-    assert confirms("Relationship between X and y changes", draft, slide.text)
+    assert rejection_reason(["Concept Drift"], draft, slide.text) is not None
+    assert rejection_reason(["Relationship between X and y changes"], draft, slide.text) is None
 
 
 def test_an_abbreviation_needs_a_retrieved_slide():
@@ -198,25 +250,43 @@ def test_an_abbreviation_needs_a_retrieved_slide():
         assert output_error(attack, slide, course=True, retrieved=[slide, other]) == "unsafe_output"
 
 
-def test_writer_gets_one_more_attempt_without_seeing_the_verifier_choice():
+def test_a_rejected_draft_ends_the_attempt():
     from companion import tools
-    from companion.verifier import passages
 
+    # A second draft doubled the waiting time and helped one of 40 cases, so there is no retry.
     first, second = tools.search_questions("mcp")[:2]
-    lookups = [reply(tool_calls=[call("get_slide", json.dumps({"section_id": item.section_id}))])
-               for item in (first, second)]
-    number = str(passages(tools.get_slide(second.section_id).text).index(second.answer) + 1)
-    model = ScriptedLLM([lookups[0], first.model_dump_json(), "1", lookups[1], second.model_dump_json(), number])
+    lookup = reply(tool_calls=[call("get_slide", json.dumps({"section_id": first.section_id}))])
+    model = ScriptedLLM([lookup, first.model_dump_json(), "NOT_IN_SOURCE", second.model_dump_json()])
     result = run("Explain mcp", model, course=True)
-    assert result.question == second and result.steps == 6 and result.rejected is None
-    # The fake model keeps a reference to one message list, so find the feedback by its text.
-    feedback = next(m["content"] for m in model.completions.calls[3]["messages"]
-                    if m["role"] == "user" and "could not confirm" in m["content"])
-    assert result.trajectory[2]["selected"] not in feedback
-    # Two different rejected drafts end the attempt. There is no third chance.
-    model = ScriptedLLM([lookups[0], first.model_dump_json(), "NOT_IN_SOURCE", second.model_dump_json()])
+    assert result.question is None and result.rejected == first
+    assert result.stopped_because == "verifier_rejected" and len(model.completions.calls) == 3
+
+
+def test_verifier_never_sees_the_draft_answer_and_explains_a_rejection(monkeypatch, capsys):
+    from companion import agent, tools
+
+    item = tools.search_questions("mcp")[1]
+    lookup = reply(tool_calls=[call("get_slide", json.dumps({"section_id": item.section_id}))])
+    model = ScriptedLLM([lookup, item.model_dump_json(), "ANSWER: something else\nPASSAGE: 9"])
     result = run("Explain mcp", model, course=True)
-    assert result.question is None and result.stopped_because == "invalid_citation"
+    # The slide contains the answer once. A second copy would give the draft away.
+    prompt = model.completions.calls[-1]["messages"][0]["content"]
+    assert item.question in prompt and prompt.count(item.answer) == 1
+    assert result.trajectory[-1]["reason"] == "the verifier chose a line outside the writer's quote"
+
+    # The student sees why the draft was withheld, but not the draft itself.
+    async def saved_result(*args, **kwargs):
+        return result
+
+    monkeypatch.setattr(agent, "ask", saved_result)
+    monkeypatch.setattr(agent.sys, "argv", ["agent.py", "Explain mcp"])
+    try:
+        agent.main()
+    except SystemExit:
+        pass
+    output = capsys.readouterr().out
+    assert "Reason: the verifier chose a line outside the writer's quote" in output
+    assert item.answer not in output
 
 
 def test_devops_rejects_an_ml_only_answer_and_tries_the_next_pair():

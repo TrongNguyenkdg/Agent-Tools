@@ -47,10 +47,11 @@ def main() -> None:
         if key not in verdicts:
             started = time.perf_counter()
             draft = Draft(item["question"], item["answer"], item["section_id"])
-            decision = verify(draft, slides[item["section_id"]], client, course=True)
+            decision = verify(draft, slides[item["section_id"]], client)
             seconds.append(time.perf_counter() - started)
             verdicts[key] = {"case": row["case"], **item, "passed_checks": row["passed"],
-                             "accepted": decision.accepted, "selected": decision.answer}
+                             "accepted": decision.accepted, "selected": decision.answer,
+                             "reason": decision.reason}
             print(row["case"], "accept" if decision.accepted else "reject",
                   "passes checks" if row["passed"] else "fails a check", flush=True)
         row["accepted"] = verdicts[key]["accepted"]

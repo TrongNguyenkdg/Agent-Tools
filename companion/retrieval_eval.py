@@ -12,7 +12,7 @@ from unittest.mock import patch
 
 from companion import retrieval
 from companion.evaluate import COURSE_CASES, FIRST_HELD_OUT, load_cases
-from companion.tools import bank_questions, lecture_retriever
+from companion.tools import SLIDES_PER_SEARCH, bank_questions, lecture_retriever
 
 RESULTS = Path(__file__).parent.parent / "docs" / "runs" / "retrieval.json"
 DEPTH = 10
@@ -23,8 +23,9 @@ def score(ranks: list[int]) -> dict:
     return {
         "questions": len(ranks),
         "hit_at_1": sum(rank == 1 for rank in ranks),
-        # The writer receives four slides per search, so a lower rank never reaches it.
         "hit_at_4": sum(0 < rank <= 4 for rank in ranks),
+        # The writer receives six slides per search, so a lower rank never reaches it.
+        "hit_at_6": sum(0 < rank <= SLIDES_PER_SEARCH for rank in ranks),
         "mrr_at_10": round(sum(1 / rank for rank in ranks if rank) / len(ranks), 3),
     }
 
@@ -66,6 +67,7 @@ def main() -> None:
             with patch.object(retrieval, "QUESTION_WORDS", set()) if before else nullcontext():
                 result = report[name][label] = measure(index, questions, mode)
             print(f"{name:24} {label:15} hit@1 {result['hit_at_1']:3}  hit@4 {result['hit_at_4']:3}"
+                  f"  hit@6 {result['hit_at_6']:3}"
                   f"  of {result['questions']}  MRR@10 {result['mrr_at_10']:.3f}", flush=True)
     RESULTS.write_text(json.dumps(report, indent=2) + "\n", encoding="utf-8")
 

@@ -60,7 +60,7 @@ def search_result(hits: list[SectionHit], tokens: int | None) -> CallToolResult:
 
 
 @mcp.tool()
-def search_material(query: str, k: int = 4) -> CallToolResult:
+def search_material(query: str, k: int = tools.SLIDES_PER_SEARCH) -> CallToolResult:
     """Find DAI6 lecture slides by topic. Each result includes a slide ID and its text."""
     try:
         hits = tools.search_material(query, k)
