@@ -438,12 +438,12 @@ def test_missing_lectures_give_a_helpful_error(monkeypatch, tmp_path):
     from companion import tools
     from companion.tools import ToolError
 
-    # The error tells a teammate how to recover from a clean checkout.
+    # Without the slides, the error names the folder that is missing.
     monkeypatch.setattr(tools, "LECTURES", tmp_path)
     monkeypatch.setattr(tools, "_lecture_retriever", None)
-    with pytest.raises(ToolError, match="import_slides"):
+    with pytest.raises(ToolError, match="data/lectures"):
         tools.search_material("retrieval")
-    with pytest.raises(ToolError, match="import_slides"):
+    with pytest.raises(ToolError, match="data/lectures"):
         tools.lecture_sections("missing")
 
 
@@ -530,8 +530,8 @@ def test_cli_shows_the_raw_reply_once_for_invalid_output(monkeypatch, capsys):
     assert output.count("Malformed JSON") == 1
 
 
-def test_cli_shows_every_step_of_the_readme_example(monkeypatch, capsys):
-    # The README walks through this exact output. Change both together.
+def test_cli_shows_every_step_with_its_token_count(monkeypatch, capsys):
+    # One line per step, so we can follow a request from the first tool call to the verdict.
     output = run_cli(monkeypatch, capsys, [read_slide(tokens=100), reply(content=GOOD, tokens=50), AGREE])
     for line in ("Step 1 | 100 chat tokens so far",
                  '-> get_slide({"section_id": "agents-week-2#slide-4"})',

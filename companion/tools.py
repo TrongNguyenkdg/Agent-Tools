@@ -33,8 +33,7 @@ def lecture_sections(deck: str | None = None) -> dict[str, SectionHit]:
     # Filter by the generated deck ID so an unknown name cannot select other files.
     chunks = [c for c in load_chunks(LECTURES) if deck is None or c.id.split("#")[0] == deck]
     if not chunks:
-        raise ToolError("No matching lecture. Import the slides with scripts/import_slides.py "
-                        "and check the deck name in data/lectures/sources.json.")
+        raise ToolError("No matching lecture in data/lectures. A deck name is a file name, such as agents-week-2.")
     return {c.id: SectionHit(id=c.id, source=f"{c.doc} > {c.heading}", text=c.text) for c in chunks}
 
 
@@ -44,7 +43,7 @@ def lecture_retriever() -> Retriever:
     if _lecture_retriever is None:
         chunks = load_chunks(LECTURES)
         if not chunks:
-            raise ToolError("Import the slides with scripts/import_slides.py before searching.")
+            raise ToolError("No slides found in data/lectures. This folder is part of the repository.")
         _lecture_retriever = Retriever(chunks, cache_path=LECTURES.parent.parent / ".lecture-embeddings.json")
     return _lecture_retriever
 

@@ -19,10 +19,8 @@ __pycache__/
 .coverage
 htmlcov/
 
-# Git has the text of the lectures and the search index, but not the original slides.
+# The original slides and an unfinished search index
 /slides/
-*.odp
-/data/lectures/*.tmp
 /.lecture-embeddings.tmp
 
 # Local experiment files stay separate from shared evidence in docs/runs/.
@@ -41,5 +39,5 @@ Thumbs.db
 ~$*.docx
 ~$*.xlsx
 
-# Our Excel file for labelling. The labels themselves are in data/judge_labels.csv.
+# Excel copies of our labels. Git has them in data/judge_labels.csv.
 /data/judge_labels*.xlsx
