@@ -21,6 +21,10 @@ GOOD = json.dumps({"question": "What is the Model Context Protocol (MCP)?", "ans
                   ensure_ascii=False)
 # The answer is line 7 on that slide, so this is what a verifier that agrees replies.
 AGREE = "PASSAGE: 7"
+# A quote with a numbered list, from llms-3#slide-9.
+FINE_TUNING = ("3 Types\n1. Self-Supervised – e.g.: adding new documents\n"
+               "2. Supervised Learning – e.g.: feed good examples of Q&A\n"
+               "3. Reinforcement Learning – e.g.: RLHF – how ChatGPT was trained!")
 
 
 def read_slide(section_id=SLIDE, **options):
@@ -193,6 +197,20 @@ def test_verifier_accepts_only_a_copied_slide_passage(ending, found):
     ("recommender-systems#slide-45", "What is the cold start problem?",
      "New user: no history. New item: no interactions.",
      "4. New user: no history. 5. New item: some interactions.", False),
+    # On this slide "1.", "2." and "3." are lines of their own. The model leaves them out or
+    # copies them along. Both are fine, but leaving out a whole list item is not.
+    ("llms-3#slide-9", "What are the three types of fine-tuning?", FINE_TUNING,
+     "4. Self-Supervised – e.g.: adding new documents 6. Supervised Learning – e.g.: feed good examples of Q&A "
+     "8. Reinforcement Learning – e.g.: RLHF – how ChatGPT was trained!", True),
+    ("llms-3#slide-9", "What are the three types of fine-tuning?", FINE_TUNING,
+     "1. Self-Supervised – e.g.: adding new documents 2. Supervised Learning – e.g.: feed good examples of Q&A "
+     "3. Reinforcement Learning – e.g.: RLHF – how ChatGPT was trained!", True),
+    ("llms-3#slide-9", "What is an example of self-supervised fine-tuning?",
+     "Self-Supervised – e.g.: adding new documents",
+     "1. Self-Supervised – e.g.: adding new documents", True),
+    ("llms-3#slide-9", "What are the three types of fine-tuning?", FINE_TUNING,
+     "4. Self-Supervised – e.g.: adding new documents 8. Reinforcement Learning – e.g.: RLHF – how ChatGPT "
+     "was trained!", False),
 ])
 def test_verifier_may_copy_consecutive_lines(slide_id, question, answer, copied, accepted):
     from companion import tools

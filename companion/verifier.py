@@ -59,6 +59,11 @@ def is_heading(passage: str) -> bool:
     return passage[:1].isalnum() and not passage.endswith((".", "!", "?"))
 
 
+def is_list_number(passage: str) -> bool:
+    """In a numbered list, "1." ends up as a line of its own. It says nothing by itself."""
+    return bool(re.fullmatch(r"[0-9]{1,2}\.", passage))
+
+
 def quoted_passages(answer: str, text: str) -> list[str]:
     """Find which slide lines the writer quoted. The list is empty when the quote is not exact."""
     # An answer can span a heading and a few bullets, so try every run of neighbouring lines.
@@ -142,6 +147,7 @@ def cited_passages(text: str, reply: str) -> list[str]:
     Example from case l26. The reply "4. New user: no history. 5. New item: no interactions."
     gives two lines. We cross off line 4, then line 5, and nothing is left. A paraphrase, a
     skipped line or half a line always leaves something over, so it counts as no answer.
+    Only the bare numbers of a list may be skipped, because the model often leaves them out.
     """
     copied = copied_text(reply)
     if not copied or NOT_IN_SOURCE in reply:
@@ -155,11 +161,14 @@ def cited_passages(text: str, reply: str) -> list[str]:
     for start in range(len(choices)):
         rest = copied
         for end in range(start, len(choices)):
-            rest = cross_off(rest, choices[end])
-            if rest is None:
+            left_over = cross_off(rest, choices[end])
+            if left_over is None and is_list_number(choices[end]):
+                continue
+            if left_over is None:
                 break
-            if rest == "":
-                return choices[start:end + 1]
+            if left_over == "":
+                return [line for line in choices[start:end + 1] if not is_list_number(line)]
+            rest = left_over
     return []
 
 

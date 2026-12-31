@@ -110,7 +110,7 @@ Nine cases that never passed before now pass: l02, l06, l24, l26, l29, l33, l34,
 Five correct questions were still withheld:
 
 - In l11, l14 and l31 the verifier copied the wrong line. In l07 it said that the slide has no answer. These are mistakes of the model.
-- In l40 it copied all three list items correctly. The slide has “1.”, “2.” and “3.” on separate lines, so our code thought that it had skipped lines. This is a mistake in our code that we have not fixed yet.
+- In l40 it copied all three list items correctly. The slide has “1.”, “2.” and “3.” on separate lines, so our code thought that it had skipped lines. This was a mistake in our code. We fixed it after this check, so the table above does not include the fix. On 103 of the 532 slides, at least one line holds only a list number, so other questions could have run into it too. We then tried 472 wrong answers on slides with a numbered list, and the code accepted none of them, before or after the fix ([numbers](runs/verifier_prompts.json)).
 
 ### Limits of the checks
 

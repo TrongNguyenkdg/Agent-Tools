@@ -80,5 +80,18 @@
       "old": 2,
       "new": 3
     }
+  },
+  "list_number_check": {
+    "what": "Numbered-list slides only. The verifier answered 14 bank questions once. Every other line, and every run of two or three lines, was then offered as a wrong answer.",
+    "questions": 14,
+    "right_answers_kept": {
+      "before": 14,
+      "after": 14
+    },
+    "wrong_answers_tried": 472,
+    "wrong_answers_accepted": {
+      "before": 0,
+      "after": 0
+    }
   }
 }
