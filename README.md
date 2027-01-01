@@ -30,11 +30,11 @@ flowchart LR
     F -->|disagrees| H[Only the reason]
 ```
 
-1. The program first checks up to two matching questions from our [question bank](data/question_bank.jsonl).
+1. The program first checks up to two matching questions from our [question bank](data/question_bank.jsonl). The option `--new` skips this step.
 2. If none passes, the writer searches the slides and writes a new question.
 3. Our code checks the slide, the exact quote, the topic and forbidden text.
 4. The verifier sees the question and the slide, but not the writer's answer. It agrees when the lines it copies are inside the writer's quote.
-5. A new question is only saved when the student types `y`.
+5. For a new question, the program asks `Save this question to data/question_bank.jsonl? [y/N]`. Only `y` saves it.
 
 Both agents use Qwen3 8B. Together they get six model calls and 20,000 chat tokens per request.
 

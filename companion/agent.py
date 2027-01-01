@@ -427,7 +427,7 @@ def save_question(item: Question) -> None:
         raise ToolError("The question no longer matches the cited slide.")
     for saved in tools.bank_questions():
         if saved.question.casefold() == item.question.casefold():
-            print("This question is already in the bank.")
+            print("The bank already has this question, so there is nothing to save.")
             return
 
     # The student has seen the full answer and citation. Treat closed input as a refusal.
@@ -450,19 +450,19 @@ def save_question(item: Question) -> None:
 def main() -> None:
     """Print every step, then the question or the reason why there is none."""
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("--bank", action="store_true", help="Check a saved question only")
-    parser.add_argument("--save", action="store_true", help="Generate a new question and offer to save it")
+    parser.add_argument("--bank", action="store_true", help="Only look in the question bank")
+    parser.add_argument("--new", action="store_true", help="Write a new question, even when the bank has one")
     parser.add_argument("topic", nargs="*", help="Topic for the practice question")
     args = parser.parse_args()
-    if args.save and args.bank:
-        parser.error("--save requires a new lecture question.")
+    if args.bank and args.new:
+        parser.error("Choose --bank or --new, not both.")
     text = " ".join(args.topic)
     # A student can start without flags. The topic argument still works for scripts.
     interactive = not text
     try:
         if interactive:
             text = input("What topic would you like to practise? ").strip()
-        result = asyncio.run(ask(text, use_bank=not args.save, bank_only=args.bank))
+        result = asyncio.run(ask(text, use_bank=not args.new, bank_only=args.bank))
     except EOFError:
         return
     except ToolError as exc:
@@ -518,7 +518,7 @@ def main() -> None:
         print(f"  {explanations[result.stopped_because]}")
 
     # The interactive prompt shows the pair once. Scripts still get structured output.
-    if not interactive or args.save:
+    if not interactive or args.new:
         print(json.dumps({"question": result.question.model_dump() if result.question else None,
                           "steps": result.steps, "tokens": result.tokens,
                           "stopped_because": result.stopped_because}, indent=2, ensure_ascii=False))
@@ -529,7 +529,8 @@ def main() -> None:
         print(result.trajectory[-1]["preview"] if result.trajectory else "(no reply)")
     if result.question is None:
         sys.exit(1)
-    if (args.save or interactive) and not result.from_bank:
+    # Ask about every new question, however the program was started.
+    if not result.from_bank:
         try:
             save_question(result.question)
         except (ToolError, OSError) as exc:

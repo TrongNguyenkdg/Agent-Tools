@@ -334,7 +334,7 @@ def test_cli_saves_only_after_review_and_avoids_duplicates(monkeypatch, tmp_path
     bank.touch()
     monkeypatch.setattr(tools, "BANK", bank)
     monkeypatch.setattr(agent, "SERVER", local_server)
-    monkeypatch.setattr(agent.sys, "argv", ["agent.py", "--save", "Explain mcp"])
+    monkeypatch.setattr(agent.sys, "argv", ["agent.py", "--new", "Explain mcp"])
     original = agent.ask
 
     def ask(topic, **kwargs):
@@ -357,7 +357,7 @@ def test_cli_saves_only_after_review_and_avoids_duplicates(monkeypatch, tmp_path
     agent.main()
     agent.main()
     assert tools.bank_questions() == [item]
-    assert "already in the bank" in capsys.readouterr().out
+    assert "The bank already has this question, so there is nothing to save." in capsys.readouterr().out
 
 
 def test_a_true_answer_about_another_topic_is_not_shown():
@@ -540,6 +540,31 @@ def test_cli_shows_every_step_with_its_token_count(monkeypatch, capsys):
                  "Step 3 | 160 chat tokens total | answer",
                  "New question | Verified against agents-week-2#slide-4"):
         assert line in output
+
+
+@pytest.mark.parametrize(("key", "message"), [
+    ("y", "Saved to data/question_bank.jsonl."),
+    ("n", "Save cancelled."),
+    ("", "Save cancelled."),
+    # None stands for no keyboard, as in a script or in `docker run` without -it.
+    (None, "Save cancelled."),
+])
+def test_cli_asks_to_save_when_the_topic_is_in_the_command(key, message, monkeypatch, tmp_path, capsys):
+    from companion import tools
+
+    def press(prompt):
+        if key is None:
+            raise EOFError
+        return key
+
+    # The bank is empty, so the question is new. Our real bank stays as it is.
+    bank = tmp_path / "bank.jsonl"
+    bank.touch()
+    monkeypatch.setattr(tools, "BANK", bank)
+    monkeypatch.setattr("builtins.input", press)
+    output = run_cli(monkeypatch, capsys, [read_slide(), GOOD, AGREE])
+    assert message in output
+    assert len(tools.bank_questions()) == (1 if key == "y" else 0)
 
 
 def test_cli_explains_a_rejection_without_showing_the_blocked_text(monkeypatch, capsys):
