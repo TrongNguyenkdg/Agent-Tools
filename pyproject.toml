@@ -8,7 +8,7 @@ dependencies = [
     "python-dotenv>=1.0",
     "numpy>=2.0",
     "rank-bm25>=0.2.2",
-    "mcp[cli]>=1.2",
+    "mcp[cli]>=2.3",
     "mlflow>=3.18.1",
     "pydantic>=2.14.4",
 ]

@@ -6,7 +6,7 @@ One agent finds a slide and writes the question. A second agent answers it from 
 
 ## Start
 
-We use Python 3.12, uv and Ollama. Everything runs on our own computer.
+We use Python 3.11 or newer, uv and Ollama. Everything runs on our own computer.
 
 ```bash
 ollama pull qwen3:8b
