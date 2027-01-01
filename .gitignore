@@ -7,3 +7,6 @@ mlruns/
 mlflow.db
 eval_results.json
 eval_rows.jsonl
+
+/main_eval_log.txt
+/smoke-results/
