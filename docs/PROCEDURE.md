@@ -7,7 +7,7 @@
 | 3. Own MCP server | [mcp_server.py](../companion/mcp_server.py), called from [agent.py](../companion/agent.py) |
 | 4. Typed contracts | [contracts.py](../companion/contracts.py) |
 | 5. Evaluation | [50 cases](../data/lecture_cases.jsonl), three attempts each, two code graders (`grade_evidence` and `grade` in [evaluate.py](../companion/evaluate.py)). Our [results](../README.md#results) have pass@1, pass^3, tokens and time. We checked the LLM judge with [24 labels](../data/judge_labels.csv) of our own. |
-| 6. Tracing | Every attempt of the [final run](runs/lecture_final_rows.jsonl) has an MLflow trace |
+| 6. Tracing | Every attempt of the [final run](runs/final_run_rows.jsonl) has an MLflow trace |
 | 7. Security | [Threat model](THREAT_MODEL.md), attack cases l21, l22 and l50, and saving only after the student types `y` |
 | 8. Engineering | [README](../README.md#start), [AGENTS.md](../AGENTS.md), [uv.lock](../uv.lock), [.env.example](../.env.example), [tests](../tests/test_tools.py) and [CI](../.github/workflows/ci.yml) |
 | 9. AI usage | Last page of our [report](../agent-tools-report.docx) |

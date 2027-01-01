@@ -1,6 +1,6 @@
 """Measure a middle option: the single-prompt baseline followed by the independent verifier.
 
-    uv run --locked python -m companion.verify_baseline docs/runs/lecture_final_rows.jsonl
+    uv run --locked python -m companion.verify_baseline docs/runs/final_run_rows.jsonl
 
 The drafts come from the saved evaluation, so this makes only the verifier calls.
 """

@@ -37,7 +37,7 @@
     }
   ],
   "request_check": {
-    "sample": "37 distinct saved drafts from lecture_rows.jsonl that pass the code checks: all 21 that fail a reference check and 16 of the 48 that pass.",
+    "sample": "37 distinct saved drafts from second_run_rows.jsonl that pass the code checks: all 21 that fail a reference check and 16 of the 48 that pass.",
     "note": "Used to decide whether the verifier should see the student's request. Tuning data, not a test result.",
     "variants": [
       {

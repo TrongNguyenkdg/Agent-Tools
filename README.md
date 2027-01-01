@@ -61,7 +61,7 @@ We use the text of 532 slides from 14 decks ([data/lectures](data/lectures/)). W
 
 We compared the agent with a baseline: one search and one prompt, without a verifier. Both got the same [50 requests](data/lecture_cases.jsonl), three times each. An attempt passes when a question is shown and our code finds the right slide, an exact quote, the right topic, the expected fact and no forbidden text.
 
-| [Final run](docs/runs/lecture_final_rows.jsonl), commit `4db8184` | Agent | Baseline |
+| [Final run](docs/runs/final_run_rows.jsonl), commit `4db8184` | Agent | Baseline |
 |---|---:|---:|
 | Passed (pass@1) | 111/150 (74%) | 93/150 (62%) |
 | Passed, ten new cases | 18/30 (60%) | 18/30 (60%) |
@@ -94,9 +94,9 @@ These commands repeat the measurements:
 # Compare both approaches (took us 2 hours and 20 minutes)
 uv run --locked python -m companion.evaluate
 # Score the saved answers again, without a model
-uv run --locked python -m companion.evaluate --regrade --rows docs/runs/lecture_final_rows.jsonl
+uv run --locked python -m companion.evaluate --regrade --rows docs/runs/final_run_rows.jsonl
 # Baseline plus verifier, search, and judge against our labels
-uv run --locked python -m companion.verify_baseline docs/runs/lecture_final_rows.jsonl
+uv run --locked python -m companion.verify_baseline docs/runs/final_run_rows.jsonl
 uv run --locked python -m companion.retrieval_eval
 uv run --locked python -m companion.judge score
 # Open the traces

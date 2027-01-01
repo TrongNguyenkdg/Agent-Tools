@@ -26,7 +26,7 @@ When the answer is not an exact quote, the writer gets the numbered lines of the
 
 ## One real request
 
-Case l08 from the [final run](runs/lecture_final_rows.jsonl), trace `tr-25c9ff982d1beb19b5af878b4471dc36`:
+Case l08 from the [final run](runs/final_run_rows.jsonl), trace `tr-25c9ff982d1beb19b5af878b4471dc36`:
 
 ```mermaid
 sequenceDiagram

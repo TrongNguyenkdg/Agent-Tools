@@ -22,7 +22,7 @@ htmlcov/
 # The original slides
 /slides/
 
-# Local experiment files stay separate from shared evidence in docs/runs/.
+# Our own results. The ones we share are in docs/runs/.
 /mlruns/
 /mlartifacts/
 /mlflow.db

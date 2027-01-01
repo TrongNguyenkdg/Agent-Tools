@@ -4,10 +4,10 @@ After each run we read the failed attempts in their traces. We changed the syste
 
 | Run | Commit | Cases | Agent | Baseline |
 |---|---|---:|---:|---:|
-| [First run](runs/lecture_first_rows.jsonl) | `c9a4790` | 30, three times | 27/90 (30%) | 40/90 (44%) |
-| [Second run](runs/lecture_rows.jsonl) | `2a4a042` | 40, three times | 72/120 (60%) | 67/120 (56%) |
-| [Development check](runs/lecture_check_rows.jsonl) | `8b8d5f8` | 40, once | 29/40 (72.5%) | 25/40 (62.5%) |
-| [Final run](runs/lecture_final_rows.jsonl) | `4db8184` | 50, three times | 111/150 (74%) | 93/150 (62%) |
+| [First run](runs/first_run_rows.jsonl) | `c9a4790` | 30, three times | 27/90 (30%) | 40/90 (44%) |
+| [Second run](runs/second_run_rows.jsonl) | `2a4a042` | 40, three times | 72/120 (60%) | 67/120 (56%) |
+| [Development check](runs/development_check_rows.jsonl) | `8b8d5f8` | 40, once | 29/40 (72.5%) | 25/40 (62.5%) |
+| [Final run](runs/final_run_rows.jsonl) | `4db8184` | 50, three times | 111/150 (74%) | 93/150 (62%) |
 
 Only the ten new cases of the final run are a fair test, because we had used the others to improve the system. Both approaches passed 18 of 30 there.
 
@@ -92,7 +92,7 @@ The verifier does not see the student's request, so it cannot notice this. We tr
 
 **Baseline, l18, final run** · `tr-992d92adfb3fa31850eb65a582796d04`
 
-For “What does pass^k measure?” it showed “Can we rely on it?”. Nobody checks that answer. With our verifier, the baseline's failing questions drop from 37 to 9 and its correct ones from 93 to 83 ([file](runs/lecture_final_rows_baseline_verified.json)).
+For “What does pass^k measure?” it showed “Can we rely on it?”. Nobody checks that answer. With our verifier, the baseline's failing questions drop from 37 to 9 and its correct ones from 93 to 83 ([file](runs/final_run_rows_baseline_verified.json)).
 
 ## What we would change next
 

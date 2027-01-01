@@ -31,7 +31,7 @@ jobs:
         run: uv run --locked pytest -q
       - name: Run scripted evaluation against MCP and MLflow
         run: uv run --locked python -m tests.smoke
-      - name: Keep smoke evidence for debugging
+      - name: Keep the smoke results for debugging
         uses: actions/upload-artifact@v7
         with:
           name: scripted-smoke
