@@ -1,7 +1,7 @@
 """Evaluate both approaches with code graders and one MLflow trace per attempt.
 
-    uv run --locked python -m companion.evaluate                         the full comparison
-    uv run --locked python -m companion.evaluate --mode agent --limit 4  the agent on the first four cases
+    uv run --locked python -m companion.evaluate                             the full comparison
+    uv run --locked python -m companion.evaluate --approach agent --limit 4  the agent on the first four cases
 """
 
 import argparse
@@ -183,7 +183,7 @@ async def run_cases(cases: list[Case], k: int, approach: str, *, path: Path,
     for case in cases:
         for run in range(k):
             if (approach, case.id, run) in done:
-                print(f"{approach} {case.id} run {run}: already saved, skipped")
+                print(f"{approach} {case.id} attempt {run + 1}: already saved, skipped")
                 continue
             # One root groups all calls, including a failed attempt and its grading decision.
             context = trace(name="evaluation_attempt", span_type="CHAIN") if trace else nullcontext()
@@ -238,7 +238,7 @@ async def run_cases(cases: list[Case], k: int, approach: str, *, path: Path,
             with path.open("a", encoding="utf-8") as f:
                 f.write(json.dumps(row, ensure_ascii=False) + "\n")
             # Print the checks next to the trace ID, so we can open the trace of a failed attempt.
-            print(f"{approach} {case.id} run {run}: {'PASS' if row['passed'] else 'fail'} "
+            print(f"{approach} {case.id} attempt {run + 1}: {'PASS' if row['passed'] else 'fail'} "
                   f"{checks} {row['stopped']} trace={row['trace_id']}", flush=True)
 
 
@@ -296,7 +296,7 @@ def table(name: str, s: dict) -> str:
     repeated = f"pass@{s['k']} {s['pass_at_k']:.0%}  " if s["k"] > 1 else ""
     return (f"{name:10} pass@1 {s['pass_at_1']:.0%}  {repeated}"
             f"pass^{s['k']} {s['pass_hat_k']:.0%}  median {s['median_seconds']:.1f}s  "
-            f"chat tokens/run {tokens} ({s['known_tokens_runs']}/{s['runs']} known)")
+            f"chat tokens/attempt {tokens} ({s['known_tokens_runs']}/{s['runs']} known)")
 
 
 def configure_tracing():
@@ -323,7 +323,7 @@ def log_to_mlflow(mlflow, name: str, summary: dict, rows: list[dict]) -> None:
 async def main(argv: list[str] | None = None) -> dict:
     """Run the selected comparison or rescore stored answers without starting a model."""
     parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
-    parser.add_argument("--mode", choices=["agent", "baseline", "both"], default="both",
+    parser.add_argument("--approach", choices=["agent", "baseline", "both"], default="both",
                         help="Approach to run (default: both)")
     parser.add_argument("--k", type=int, default=3, help="Attempts per case (default: 3)")
     parser.add_argument("--limit", type=int, help="Use only the first cases, for example 4")
@@ -340,7 +340,7 @@ async def main(argv: list[str] | None = None) -> dict:
         parser.error("--fresh and --regrade cannot be combined")
 
     cases = load_cases()[:args.limit]
-    names = ("agent", "baseline") if args.mode == "both" else (args.mode,)
+    names = ("agent", "baseline") if args.approach == "both" else (args.approach,)
     # Rescoring needs only the stored rows. Start the server and tracing only for live runs.
     if args.regrade:
         path = args.rows
@@ -387,7 +387,7 @@ async def main(argv: list[str] | None = None) -> dict:
             print(f"Verifier rejected {report[name]['verifier_rejection_rate']:.1%} "
                   f"of {report[name]['verifier_decisions']} decisions.")
     if not report:
-        raise ValueError(f"No rows in {path} match the selected cases, mode and repetitions.")
+        raise ValueError(f"No rows in {path} match the selected cases, approach and attempts.")
     if args.regrade:
         return report
 

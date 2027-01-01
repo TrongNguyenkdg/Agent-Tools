@@ -16,4 +16,4 @@ RUN uv sync --locked --no-dev
 # The image gets only our code. The slides are course material, so we do not copy them into it.
 COPY companion ./companion
 # By default, run the agent once on the first two lecture cases.
-CMD ["python", "-m", "companion.evaluate", "--mode", "agent", "--k", "1", "--limit", "2"]
+CMD ["python", "-m", "companion.evaluate", "--approach", "agent", "--k", "1", "--limit", "2"]

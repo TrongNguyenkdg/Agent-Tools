@@ -300,7 +300,7 @@ def test_regrade_uses_the_current_run_and_reports_missing_rows(tmp_path, monkeyp
     assert report["baseline"]["pass_at_1"] == 1.0
     assert path.read_bytes() == original
     with pytest.raises(ValueError, match="No rows"):
-        asyncio.run(evaluate.main([*args, "--mode", "agent"]))
+        asyncio.run(evaluate.main([*args, "--approach", "agent"]))
 
 
 def test_verifier_checks_each_baseline_draft_once(tmp_path, monkeypatch):
