@@ -1,4 +1,4 @@
-"""Typed contracts: every tool result and every hand-off from the agent to the harness uses one of these."""
+"""Typed contracts: every tool result and every hand-off between the agents uses one of these."""
 
 from pydantic import BaseModel, ConfigDict, Field
 
@@ -13,14 +13,15 @@ class SectionHit(BaseModel):
 
 
 class Request(BaseModel):
-    """What a student or the harness asks the companion to write a question about."""
+    """The topic that a student or the evaluation asks a question about."""
     # Trim before checking length so whitespace cannot stand in for a topic.
     model_config = ConfigDict(str_strip_whitespace=True, extra="forbid")
     text: str = Field(min_length=3, max_length=200)
 
 
 class Question(BaseModel):
-    """What the agent hands back: one practice question, its expected answer, and its source."""
+    """One practice question with its answer and its slide. The writer hands it to the verifier,
+    and the student gets it when the verifier agrees."""
     # Reject unexpected fields instead of silently discarding part of the model reply.
     model_config = ConfigDict(str_strip_whitespace=True, extra="forbid")
     question: str = Field(min_length=10, max_length=400)
@@ -37,7 +38,7 @@ class Verdict(BaseModel):
 
 
 class Verification(BaseModel):
-    """Keep the independent decision and its cost together for the agent and evaluator."""
+    """What the verifier hands back: its decision and what the call cost."""
 
     accepted: bool
     # The slide lines the verifier chose, so a rejection can be explained from the trace.

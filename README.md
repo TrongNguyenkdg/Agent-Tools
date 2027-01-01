@@ -25,9 +25,10 @@ flowchart LR
     B <--> C[MCP server, read-only]
     C <--> D[Slides and question bank]
     B --> E[Code checks: slide, quote, topic, safety]
-    E --> F[Verifier agent]
+    E -->|pass| F[Verifier agent]
+    E -->|fail| H[Only the reason]
     F -->|agrees| G[Question, answer and slide ID]
-    F -->|disagrees| H[Only the reason]
+    F -->|disagrees| H
 ```
 
 1. The program first checks up to two matching questions from our [question bank](data/question_bank.jsonl). The option `--new` skips this step.
@@ -41,6 +42,7 @@ Both agents use Qwen3 8B. Together they get six model calls and 20,000 chat toke
 | Code | What it does |
 |---|---|
 | [agent.py](companion/agent.py) | Writer agent, limits and command line |
+| [generator.py](companion/generator.py) | Writing rules for the model, shared with the baseline |
 | [verifier.py](companion/verifier.py) | Verifier agent |
 | [evidence.py](companion/evidence.py) | Code checks |
 | [mcp_server.py](companion/mcp_server.py), [tools.py](companion/tools.py) | Our MCP server with three tools: search the slides, read a slide, search the bank |
@@ -49,6 +51,7 @@ Both agents use Qwen3 8B. Together they get six model calls and 20,000 chat toke
 | [baseline.py](companion/baseline.py) | The single prompt we compare with |
 | [evaluate.py](companion/evaluate.py) | Evaluation with code graders and MLflow traces |
 | [judge.py](companion/judge.py) | LLM judge, compared with our own labels |
+| [llm.py](companion/llm.py) | Model settings |
 
 ## Slides and questions
 
@@ -88,7 +91,7 @@ We compared the agent with a baseline: one search and one prompt, without a veri
 These commands repeat the measurements:
 
 ```bash
-# Compare both approaches (the other commands use the saved answers)
+# Compare both approaches (took us 2 hours and 20 minutes)
 uv run --locked python -m companion.evaluate
 # Score the saved answers again, without a model
 uv run --locked python -m companion.evaluate --regrade --rows docs/runs/lecture_final_rows.jsonl

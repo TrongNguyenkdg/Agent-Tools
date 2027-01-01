@@ -37,7 +37,7 @@ Fifteen good questions were withheld. In 12 of them the verifier was right and o
 
 ### 5. The search missed the slide
 
-The agent shortened “What is an agent?” to “agent”. We now ask it to search with the student's own words, and it gets six slides instead of four. The search then finds the right slide for 39 of 40 cases instead of 36.
+The agent shortened “What is an agent?” to “agent”. We now ask it to search with the student's own words, and it gets six slides instead of four. The search then finds the right slide for 37 of the 38 earlier cases without an attack, instead of 35 ([numbers](runs/retrieval.json)).
 
 ### 6. A missing bullet mark
 

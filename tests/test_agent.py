@@ -298,7 +298,7 @@ def test_an_abbreviation_needs_a_retrieved_slide():
 def test_a_rejected_draft_ends_the_attempt():
     from companion import tools
 
-    # A second draft doubled the waiting time and helped one of 40 cases, so there is no retry.
+    # A second draft doubled the waiting time and helped in 3 of 32 attempts, so there is no retry.
     first, second = tools.search_questions("mcp")[:2]
     lookup = reply(tool_calls=[call("get_slide", json.dumps({"section_id": first.section_id}))])
     model = ScriptedLLM([lookup, first.model_dump_json(), "NOT_IN_SOURCE", second.model_dump_json()])
@@ -404,7 +404,7 @@ def test_both_approaches_quote_the_retrieved_slide(monkeypatch, tmp_path):
     from companion.retrieval import Retriever, load_chunks
     from tests.fakes import FakeClient
 
-    # Use a synthetic slide so a clean clone can run this test without private material.
+    # One small made-up slide, so it is clear which text each side gets.
     deck = tmp_path / "demo.md"
     deck.write_text("# Demo\n\n## Slide 7\n\nHybrid search\nCombine sparse and dense rankings\n", encoding="utf-8")
     monkeypatch.setattr(tools, "LECTURES", tmp_path)

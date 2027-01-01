@@ -362,7 +362,7 @@ async def main(argv: list[str] | None = None) -> dict:
             await run_cases(cases, args.k, "baseline", path=path, trace=mlflow.start_span)
         rows = list(finished_runs(path).values())
 
-    # Restrict summaries to the selected cases and attempts, even on a legacy regrade.
+    # A saved file can hold more than we asked for. Count only the selected cases and attempts.
     ids = {case.id for case in cases}
     print()
     report = {}

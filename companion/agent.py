@@ -1,7 +1,7 @@
 """The writer agent: the model decides which tools to call, in a loop, through the MCP server.
 
-Limits: at most max_steps model calls and at most token_budget tokens. Every step is recorded
-in a trajectory, so a failure can be traced back to the call that caused it.
+Limits: six model calls and 20,000 chat tokens per request, shared with the verifier. Every step is
+recorded in a trajectory, so a failure can be traced back to the call that caused it.
 """
 
 import argparse

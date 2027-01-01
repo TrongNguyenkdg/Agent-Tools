@@ -1,7 +1,8 @@
 """The tools of the course companion: search the slides, read one slide, search the question bank.
 
-The MCP server exposes them (companion/mcp_server.py). Each docstring is what the model reads
-to decide when to call a tool. Mistakes the model can fix raise ToolError with a helpful message.
+The MCP server (companion/mcp_server.py) offers them and uses these docstrings as the tool
+descriptions that the model reads. Only search_material has its own description there.
+Mistakes the model can fix raise ToolError with a helpful message.
 """
 
 from pydantic import ValidationError
@@ -12,8 +13,8 @@ from companion.retrieval import LECTURES, Retriever, load_chunks
 
 BANK = LECTURES.parent / "question_bank.jsonl"
 MAX_RESULTS = 10
-# Why six? The right slide was among the first six for 39 of the 40 lecture cases. With four
-# slides it was 36.
+# Why six? The right slide is among the first six for 37 of the 38 earlier cases without an
+# attack, and among the first four for 35 (docs/runs/retrieval.json).
 SLIDES_PER_SEARCH = 6
 # Ollama gives the model room for 4,096 tokens by default. A few slides contain a whole page of
 # code (about 6,000 characters), and six of those would push our instructions out. When the text

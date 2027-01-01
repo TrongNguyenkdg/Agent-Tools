@@ -1,5 +1,5 @@
 # Docker may only see the files listed here. Everything else stays out of the image:
-# .env, saved results, and the lecture slides, which we may not hand out.
+# .env, saved results, and the lecture slides, which are course material.
 *
 !pyproject.toml
 !uv.lock

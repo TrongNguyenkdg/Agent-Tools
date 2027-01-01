@@ -1,5 +1,5 @@
-"""The companion's knowledge as an MCP server. Any MCP host can use it; our agent reaches it
-through the MCP client in companion/agent.py.
+"""The companion's knowledge as an MCP server. Any MCP host can use it. Our agent starts it over
+stdio, through the MCP client in companion/agent.py.
 
 The MCP Inspector shows the tools in a browser (it needs Node.js):
 

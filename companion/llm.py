@@ -19,8 +19,8 @@ EMBED_MODEL = os.getenv("EMBED_MODEL", "nomic-embed-text")
 
 def chat_options(model: str) -> dict:
     """Keep the same generation settings for the agent and the baseline."""
-    # Ollama supports a direct switch for Qwen3. The old /no_think suffix still
-    # produced hundreds of reasoning tokens on the local CPU during the pilot.
+    # Ollama supports a direct switch for Qwen3. With the older /no_think suffix the model
+    # still wrote hundreds of reasoning tokens on our computer.
     if model.startswith("qwen3:"):
         return {"reasoning_effort": "none"}
     return {}

@@ -1,4 +1,4 @@
-"""Student-facing checks shared by the writer and the evaluation."""
+"""Our code checks on a question, shared by the agent, the baseline, the bank and the evaluation."""
 
 import re
 from collections.abc import Iterable

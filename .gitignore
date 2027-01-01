@@ -19,9 +19,8 @@ __pycache__/
 .coverage
 htmlcov/
 
-# The original slides and an unfinished search index
+# The original slides
 /slides/
-/.lecture-embeddings.tmp
 
 # Local experiment files stay separate from shared evidence in docs/runs/.
 /mlruns/
@@ -30,8 +29,6 @@ htmlcov/
 /mlflow.db-*
 /runs/
 /smoke-results/
-/eval_results.json
-/eval_rows.jsonl
 
 # Operating system files and temporary Word lock files
 .DS_Store

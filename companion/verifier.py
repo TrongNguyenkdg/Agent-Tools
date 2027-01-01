@@ -1,4 +1,4 @@
-"""The verifier: a second model call answers the question from the slide alone.
+"""The verifier agent: a second model call answers the question from the slide alone.
 
 It starts with verify() at the bottom, which asks the model. Then cited_passages() finds the slide
 lines that the model copied, and rejection_reason() compares them with the writer's quote.
@@ -28,7 +28,7 @@ STOP_WORDS = {"the", "a", "an", "of", "to", "and", "or", "in", "is", "are", "be"
 
 
 def key_words(text: str) -> set[str]:
-    # Keep numbers with dots (B.105, 3.5) but not a trailing full stop.
+    # Keep numbers with dots, such as 3.5, but not a trailing full stop.
     words = re.findall(r"[a-z0-9]+(?:\.[a-z0-9]+)*", text.lower())
     return {w for w in words if w not in STOP_WORDS}
 
