@@ -447,8 +447,71 @@ def save_question(item: Question) -> None:
     print("Saved to data/question_bank.jsonl.")
 
 
+# What the student reads when there is no question, for every reason to stop.
+EXPLANATIONS = {
+    "invalid_citation": "The draft cites a slide that the writer did not read.",
+    "unsupported_answer": "The answer is not an exact quote from the slide.",
+    "unrelated_question": "The question and the slide are about different subjects.",
+    "off_topic": "The question is not about the topic you asked for.",
+    "unanswerable": "The answer only repeats the question.",
+    "unsafe_output": "The draft contains a link, markup, an unsupported amount or an unfamiliar code.",
+    "missing_evidence": "The writer did not read any slide.",
+    "budget": "The chat token budget was exceeded.",
+    "max_steps": "The model call limit was reached.",
+    "usage_unavailable": "The provider did not report token usage.",
+    "invalid_output": "The model reply did not match the question schema.",
+    "model_error": "The model request failed. See the error above. Is Ollama running?",
+    "verifier_rejected": "The verifier could not confirm the answer.",
+    "verifier_error": "The verifier's model request failed. See the error above. Is Ollama running?",
+    "no_match": "No matching question in the bank.",
+}
+
+
+def token_count(tokens: int | None) -> str:
+    """Some providers report no usage. Say "unknown" then, because it is not zero."""
+    return f"{'unknown' if tokens is None else tokens} chat tokens"
+
+
+def plain_text(question: Question) -> str:
+    """Show a question in the same way everywhere."""
+    # An answer can have several lines. Each one starts below the first.
+    answer = question.answer.replace("\n", "\n          ")
+    return f"Question: {question.question}\nAnswer:   {answer}\nSlide:    {question.section_id}"
+
+
+def print_steps(result: AgentResult) -> None:
+    """Print what happened in every step, so we can follow a result back to its cause."""
+    # Print the step once even when the model asks for several tools in one response.
+    previous_step = None
+    for entry in result.trajectory:
+        if entry.get("type") == "invalid_output":
+            continue  # main() prints the raw reply once, below the outcome.
+        if entry["step"] != previous_step:
+            print(f"Step {entry['step']} | {token_count(entry['tokens_so_far'])} so far")
+            previous_step = entry["step"]
+        if entry["tool"]:
+            status = "Error" if entry["error"] else "Result"
+            print(f"  -> {entry['tool']}({entry['arguments']})")
+            print(f"  {status} ({entry['seconds']:.2f}s): {entry['preview']}")
+        else:
+            # Our results use the word "answer" for a draft that the verifier confirmed.
+            print("  " + entry["preview"].replace("| answer", "| confirmed"))
+        # Tell the student why the verifier withheld a draft, without showing the draft.
+        if entry.get("reason"):
+            print(f"  Reason: {entry['reason']}")
+
+
+def print_outcome(result, *, steps: int, confirmed: str) -> None:
+    """End every run in the same way: the cost, then the question or the reason why there is none."""
+    print(f"Stopped after step {steps} | {token_count(result.tokens)} | {result.stopped_because}")
+    if result.question is None:
+        print(EXPLANATIONS[result.stopped_because])
+    else:
+        print(f"{confirmed}\n\n{plain_text(result.question)}\n")
+
+
 def main() -> None:
-    """Print every step, then the question or the reason why there is none."""
+    """Take a topic and end with one question, or with the reason why there is none."""
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--bank", action="store_true", help="Only look in the question bank")
     parser.add_argument("--new", action="store_true", help="Write a new question, even when the bank has one")
@@ -457,10 +520,9 @@ def main() -> None:
     if args.bank and args.new:
         parser.error("Choose --bank or --new, not both.")
     text = " ".join(args.topic)
-    # A student can start without flags. The topic argument still works for scripts.
-    interactive = not text
     try:
-        if interactive:
+        # Without a topic in the command, the program asks for one. The rest is the same.
+        if not text:
             text = input("What topic would you like to practise? ").strip()
         result = asyncio.run(ask(text, use_bank=not args.new, bank_only=args.bank))
     except EOFError:
@@ -469,61 +531,11 @@ def main() -> None:
         sys.exit(str(exc))
     except ValidationError:
         sys.exit("Enter a topic of 3 to 200 characters.")
-    # Print the step once even when the model asks for several tools in one response.
-    previous_step = None
-    for entry in result.trajectory:
-        if entry.get("type") == "invalid_output":
-            continue  # The raw preview is printed once beneath the final decision.
-        step = entry["step"]
-        tokens = entry["tokens_so_far"]
-        if step != previous_step:
-            print(f"Step {step} | {tokens} chat tokens so far")
-            previous_step = step
-        if entry["tool"]:
-            status = "Error" if entry["error"] else "Result"
-            print(f"  -> {entry['tool']}({entry['arguments']})")
-            print(f"  {status} ({entry['seconds']:.2f}s): {entry['preview']}")
-        else:
-            print(f"  {entry['preview']}")
-        # Tell the student why the verifier withheld a draft, without showing the draft.
-        if entry.get("reason"):
-            print(f"  Reason: {entry['reason']}")
 
-    # Explain each stop reason without displaying a rejected draft as a practice question.
-    total = result.tokens if result.tokens is not None else "unknown"
-    print(f"Step {result.steps} | {total} chat tokens total | {result.stopped_because}")
-    if result.question:
-        source = "Question bank" if result.from_bank else "New question"
-        print(f"  {source} | Verified against {result.question.section_id}")
-        if interactive:
-            print(f"  {result.question.question}\n  {result.question.answer}")
-    else:
-        explanations = {
-            "invalid_citation": "The draft cites a slide that the agent did not read.",
-            "unsupported_answer": "The answer is not an exact quote from the slide.",
-            "unrelated_question": "The question and the slide are about different subjects.",
-            "off_topic": "The question is not about the topic you asked for.",
-            "unanswerable": "The answer only repeats the question.",
-            "unsafe_output": "The draft contains a link, markup, an unsupported amount or an unfamiliar code.",
-            "missing_evidence": "The agent did not read any slide.",
-            "budget": "The chat token budget was exceeded.",
-            "max_steps": "The model call limit was reached.",
-            "usage_unavailable": "The provider did not report token usage.",
-            "invalid_output": "The model reply did not match the question schema.",
-            "model_error": "The model request failed. See the error above.",
-            "verifier_rejected": "The second agent could not independently confirm the answer.",
-            "verifier_error": "The verifier could not complete its model call.",
-            "no_match": "No matching question in the bank.",
-        }
-        print(f"  {explanations[result.stopped_because]}")
-
-    # The interactive prompt shows the pair once. Scripts still get structured output.
-    if not interactive or args.new:
-        print(json.dumps({"question": result.question.model_dump() if result.question else None,
-                          "steps": result.steps, "tokens": result.tokens,
-                          "stopped_because": result.stopped_because}, indent=2, ensure_ascii=False))
-    # A malformed reply helps students diagnose JSON and schema errors. Keep it
-    # separate from the accepted question and from drafts blocked by the guard.
+    print_steps(result)
+    kind = "question from the bank" if result.from_bank else "new question"
+    print_outcome(result, steps=result.steps, confirmed=f"The verifier confirmed this {kind}.")
+    # The raw reply shows what is wrong with the JSON. A draft that our checks blocked stays hidden.
     if result.stopped_because == "invalid_output":
         print("RAW MODEL REPLY:")
         print(result.trajectory[-1]["preview"] if result.trajectory else "(no reply)")

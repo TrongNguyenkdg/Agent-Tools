@@ -5,10 +5,14 @@ tool loop and the verifier are worth the extra time.
 """
 
 import argparse
+import sys
 import time
 from dataclasses import dataclass
 
-from companion.agent import as_question, strip_thinking
+from openai import OpenAIError
+from pydantic import ValidationError
+
+from companion.agent import EXPLANATIONS, as_question, print_outcome, strip_thinking
 from companion.contracts import Question, Request
 from companion.evidence import output_error
 from companion.generator import COURSE_PROMPT, parse_json
@@ -82,8 +86,8 @@ def run_baseline(request: str, *, llm=None, model: str = MODEL,
     return BaselineResult(question, tokens, seconds, **usage)
 
 
-if __name__ == "__main__":
-    # Make the single-prompt comparison runnable without starting the MCP server.
+def main() -> None:
+    """Run the baseline once, without the MCP server."""
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--deck", help="Use this lecture instead of searching all slides")
     parser.add_argument("--slide", type=int, action="append", help="Include this slide. Repeat for more.")
@@ -93,9 +97,17 @@ if __name__ == "__main__":
         parser.error("--slide requires --deck.")
     try:
         result = run_baseline(args.topic, deck=args.deck, slides=args.slide)
-    except ToolError as error:
-        parser.error(str(error))
-    print(f"{result.stopped_because} | {result.tokens} chat tokens | {result.seconds:.1f} s")
+    except ToolError as exc:
+        sys.exit(str(exc))
+    except ValidationError:
+        sys.exit("Enter a topic of 3 to 200 characters.")
+    except OpenAIError as exc:
+        sys.exit(f"{type(exc).__name__}: {exc}\n{EXPLANATIONS['model_error']}")
+    # The baseline has one step and no verifier.
+    print_outcome(result, steps=1, confirmed="This question passed our code checks.")
     if result.question is None:
-        raise SystemExit(1)
-    print(result.question.model_dump_json(indent=2))
+        sys.exit(1)
+
+
+if __name__ == "__main__":
+    main()

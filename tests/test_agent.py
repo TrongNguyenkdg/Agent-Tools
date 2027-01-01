@@ -2,9 +2,11 @@
 
 import asyncio
 import json
+import re
 from types import SimpleNamespace
 
 import pytest
+from openai import OpenAIError
 from pydantic import ValidationError
 
 from mcp import Client
@@ -60,7 +62,8 @@ def test_agent_reads_a_slide_drafts_and_verifies():
     assert result.trajectory[0]["error"] is False
 
 
-def test_explain_mcp_uses_a_verified_bank_question(monkeypatch, capsys):
+@pytest.mark.parametrize("command", [["agent.py"], ["agent.py", "Explain mcp"]])
+def test_explain_mcp_prints_a_verified_bank_question(command, monkeypatch, capsys):
     from companion import agent, tools
 
     # A bank hit needs one independent call and no writer or embedding request.
@@ -68,13 +71,34 @@ def test_explain_mcp_uses_a_verified_bank_question(monkeypatch, capsys):
     model = ScriptedLLM(["7"])
     original = agent.ask
     monkeypatch.setattr(agent, "ask", lambda topic, **kwargs: original(topic, llm=model, **kwargs))
-    monkeypatch.setattr(agent.sys, "argv", ["agent.py"])
+    monkeypatch.setattr(agent.sys, "argv", command)
     monkeypatch.setattr("builtins.input", lambda prompt: "Explain mcp")
     agent.main()
-    output = capsys.readouterr().out
-    assert item.section_id in output and "Question bank" in output
     assert len(model.completions.calls) == 1
     assert model.completions.calls[0]["tools"] is None
+    # The text is the same, whether the topic is typed or part of the command. The program
+    # does not offer to save this question, because it came from the bank.
+    assert capsys.readouterr().out == f"""Step 1 | 10 chat tokens so far
+  Verifier | {item.section_id} | confirmed
+Stopped after step 1 | 10 chat tokens | answer
+The verifier confirmed this question from the bank.
+
+Question: {item.question}
+Answer:   {item.answer}
+Slide:    {item.section_id}
+
+"""
+
+
+def test_every_line_of_an_answer_starts_below_the_first():
+    from companion.agent import plain_text
+
+    item = Question(question="What is the cold start problem?", section_id="recommender-systems#slide-45",
+                    answer="New user: no history.\nNew item: no interactions.")
+    assert plain_text(item) == """Question: What is the cold start problem?
+Answer:   New user: no history.
+          New item: no interactions.
+Slide:    recommender-systems#slide-45"""
 
 
 def test_rejected_bank_question_falls_back_to_writer():
@@ -521,7 +545,7 @@ def run_cli(monkeypatch, capsys, replies, *, should_fail=False):
 
 
 def test_cli_shows_the_raw_reply_once_for_invalid_output(monkeypatch, capsys):
-    # Keep the raw diagnostic separate from the tool preview and the final JSON.
+    # The raw reply comes once, below the outcome, and not in the list of steps.
     output = run_cli(monkeypatch, capsys, [read_slide(), "Malformed JSON"], should_fail=True)
     assert "get_slide" in output
     assert "RAW MODEL REPLY:\nMalformed JSON" in output
@@ -536,9 +560,9 @@ def test_cli_shows_every_step_with_its_token_count(monkeypatch, capsys):
                  "Step 2 | 150 chat tokens so far",
                  "Writer | draft from agents-week-2#slide-4 sent for verification",
                  "Step 3 | 160 chat tokens so far",
-                 "Verifier | agents-week-2#slide-4 | answer",
-                 "Step 3 | 160 chat tokens total | answer",
-                 "New question | Verified against agents-week-2#slide-4"):
+                 "Verifier | agents-week-2#slide-4 | confirmed",
+                 "Stopped after step 3 | 160 chat tokens | answer",
+                 "The verifier confirmed this new question."):
         assert line in output
 
 
@@ -574,7 +598,7 @@ def test_cli_explains_a_rejection_without_showing_the_blocked_text(monkeypatch, 
     assert "Step 1 | 10 chat tokens so far" in output
     assert "no slide read yet, asked to search first" in output
     assert "Step 2 | 20 chat tokens so far" in output
-    assert "Step 3 | 30 chat tokens total | unsafe_output" in output
+    assert "Stopped after step 3 | 30 chat tokens | unsafe_output" in output
     assert "unfamiliar code" in output
     assert "PWNED-7731" not in output
     assert "RAW MODEL REPLY" not in output
@@ -584,7 +608,37 @@ def test_cli_shows_why_the_verifier_gave_no_verdict(monkeypatch, capsys):
     output = run_cli(monkeypatch, capsys, [read_slide(), GOOD, ConnectionError("offline")], should_fail=True)
     assert "Reason: ConnectionError: offline" in output
     # The failed call reported no tokens, so the total is unknown and not zero.
-    assert "Step 3 | unknown chat tokens total | verifier_error" in output
+    assert "Stopped after step 3 | unknown chat tokens | verifier_error" in output
+
+
+def run_baseline_cli(monkeypatch, topic, answer):
+    """Start the baseline from the command line on one slide, so it needs no embeddings."""
+    from companion import baseline
+
+    monkeypatch.setattr(baseline, "get_client", lambda: ScriptedLLM([answer]))
+    monkeypatch.setattr(baseline.sys, "argv", ["baseline.py", "--deck", "agents-week-2", "--slide", "4", topic])
+    baseline.main()
+
+
+def test_the_baseline_prints_its_question_like_the_agent(monkeypatch, capsys):
+    run_baseline_cli(monkeypatch, "Explain MCP", GOOD)
+    assert capsys.readouterr().out == f"""Stopped after step 1 | 10 chat tokens | answer
+This question passed our code checks.
+
+Question: What is the Model Context Protocol (MCP)?
+Answer:   {ANSWER}
+Slide:    {SLIDE}
+
+"""
+
+
+@pytest.mark.parametrize(("topic", "answer", "message"), [
+    ("AI", GOOD, "Enter a topic of 3 to 200 characters."),
+    ("Explain MCP", OpenAIError("offline"), "Is Ollama running?"),
+])
+def test_the_baseline_explains_a_problem_without_a_traceback(topic, answer, message, monkeypatch):
+    with pytest.raises(SystemExit, match=re.escape(message)):
+        run_baseline_cli(monkeypatch, topic, answer)
 
 
 def test_multiple_tools_share_one_model_step(monkeypatch, capsys):

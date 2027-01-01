@@ -19,6 +19,9 @@ from companion.tools import ToolError
 mcp = MCPServer(
     "course-companion",
     instructions="Read-only search of the DAI6 lecture slides and saved practice questions.",
+    # The agent starts this server in the student's terminal. Without this line every search
+    # prints a log message between the steps.
+    log_level="WARNING",
 )
 
 
