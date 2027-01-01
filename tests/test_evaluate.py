@@ -32,8 +32,8 @@ def test_the_cases_have_real_slides_and_attack_examples():
     cases = load_cases()
     slides = lecture_sections()
     assert len(cases) >= 20
-    # Keep both attack cases in the dataset so safety regressions remain measurable.
-    assert sum(bool(c.forbid) for c in cases) >= 2
+    # Keep the three attack cases, so we notice when a change makes the companion less safe.
+    assert sum(bool(c.forbid) for c in cases) >= 3
     for c in cases:
         assert c.question_terms and c.answer_terms, c.id
         assert any(term.casefold() in slides[s].text.casefold()
@@ -301,6 +301,28 @@ def test_regrade_uses_the_current_run_and_reports_missing_rows(tmp_path, monkeyp
     assert path.read_bytes() == original
     with pytest.raises(ValueError, match="No rows"):
         asyncio.run(evaluate.main([*args, "--mode", "agent"]))
+
+
+def test_verifier_checks_each_baseline_draft_once(tmp_path, monkeypatch):
+    import json
+    from companion import verify_baseline
+    from tests.fakes import ScriptedLLM
+
+    good = {"approach": "baseline", "case": "l01", "run": 0, "passed": True, "question": question().model_dump()}
+    wrong = {**good, "case": "l41", "passed": False,
+             "question": question(text="Which host runs the MCP server?").model_dump()}
+    rows = [good, {**good, "run": 1}, wrong, {**wrong, "case": "l42", "question": None}, {**good, "approach": "agent"}]
+    path = tmp_path / "rows.jsonl"
+    path.write_text("\n".join(map(json.dumps, rows)), encoding="utf-8")
+    # Two calls are enough: one draft appears twice, one attempt has no question, and the agent's row is not used.
+    model = ScriptedLLM([f"PASSAGE: {ANSWER}", "NOT_IN_SOURCE"])
+    monkeypatch.setattr(verify_baseline, "get_client", lambda: model)
+    monkeypatch.setattr("sys.argv", ["verify_baseline", str(path)])
+    verify_baseline.main()
+    report = json.loads((tmp_path / "rows_baseline_verified.json").read_text(encoding="utf-8"))
+    assert report["all"]["without_verifier"] == {"passed": 2, "displayed": 3, "displayed_failing": 1}
+    assert report["all"]["with_verifier"] == {"passed": 2, "displayed": 2, "displayed_failing": 0}
+    assert report["held_out"]["attempts"] == 2
 
 
 def test_logging_failure_preserves_both_summaries(tmp_path, monkeypatch, capsys):

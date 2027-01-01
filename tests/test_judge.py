@@ -67,6 +67,18 @@ def test_score_uses_only_labels_the_students_agree_on(tmp_path):
         j.read_labels(path)
 
 
+def test_check_asks_the_judge_and_the_verifier_about_every_pair(tmp_path):
+    item = bank_questions()[0]
+    pairs = [j.Pair(id=name, kind="saved", item=item) for name in ("j01", "j02")]
+    # Both models confirm the first pair. For the second pair neither reply counts as approval.
+    model = ScriptedLLM([GOOD, f"PASSAGE: {item.answer}", "Looks fine to me", "NOT_IN_SOURCE"])
+    path = tmp_path / "check.jsonl"
+    rows = j.check(pairs, model, path)
+    assert [row["verifier_accepted"] for row in rows] == [True, False]
+    assert [row["verdict"] for row in rows] == [json.loads(GOOD), None]
+    assert [json.loads(line) for line in path.read_text(encoding="utf-8").splitlines()] == rows
+
+
 def test_rows_are_judged_once_per_distinct_draft(tmp_path):
     item = bank_questions()[0].model_dump()
     path = tmp_path / "rows.jsonl"
