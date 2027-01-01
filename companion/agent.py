@@ -196,8 +196,9 @@ def verify_question(result: AgentResult, question: Question, slide: SectionHit, 
             span.set_inputs({"question": question.question, "slide": slide.id})
         try:
             decision = verify(question, slide, llm, model)
-        except Exception:
+        except Exception as err:
             # A provider failure cannot count as agreement or as a zero-cost call.
+            reason = f"{type(err).__name__}: {err}"[:120]
             result.tokens = result.input_tokens = result.output_tokens = None
             result.stopped_because = "verifier_error"
         else:
@@ -396,6 +397,11 @@ async def run_agent(request: str, *, mcp, llm=None, model: str = MODEL, max_step
                 output = await execute_tool(mcp, call, result, read_sections, trace)
             else:
                 output = json.dumps({"error": "Choose a tool from the available list."})
+                result.trajectory.append({
+                    "step": step, "tool": call.function.name, "arguments": call.function.arguments,
+                    "preview": "this tool is not available", "error": True,
+                    "tokens_so_far": result.tokens, "seconds": 0.0,
+                })
             messages.append({
                 "role": "tool",
                 "tool_call_id": call.id,

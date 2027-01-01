@@ -490,6 +490,7 @@ def test_an_invented_tool_is_not_called():
     llm = ScriptedLLM([reply(tool_calls=[call("delete_slide", "{}")]), read_slide(), GOOD, AGREE])
     result = run("Explain MCP", llm)
     assert "Choose a tool from the available list" in tool_messages(llm)[0]["content"]
+    assert result.trajectory[0]["tool"] == "delete_slide" and result.trajectory[0]["error"] is True
     assert result.stopped_because == "answer"
 
 
@@ -552,6 +553,13 @@ def test_cli_explains_a_rejection_without_showing_the_blocked_text(monkeypatch, 
     assert "unfamiliar code" in output
     assert "PWNED-7731" not in output
     assert "RAW MODEL REPLY" not in output
+
+
+def test_cli_shows_why_the_verifier_gave_no_verdict(monkeypatch, capsys):
+    output = run_cli(monkeypatch, capsys, [read_slide(), GOOD, ConnectionError("offline")], should_fail=True)
+    assert "Reason: ConnectionError: offline" in output
+    # The failed call reported no tokens, so the total is unknown and not zero.
+    assert "Step 3 | unknown chat tokens total | verifier_error" in output
 
 
 def test_multiple_tools_share_one_model_step(monkeypatch, capsys):
