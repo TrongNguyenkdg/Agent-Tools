@@ -10,6 +10,7 @@ from pydantic import ValidationError
 from mcp import Client
 
 from companion.agent import SERVER, run_agent, strip_thinking
+from companion.contracts import Question
 from companion.mcp_server import mcp as local_server
 from tests.fakes import ScriptedLLM, call, reply
 
@@ -135,20 +136,18 @@ def test_verifier_confirms_a_quote_of_two_sentences():
 
 
 def test_a_passage_outside_the_quote_or_a_changed_quote_is_not_confirmed():
-    from companion.generator import Draft
     from companion.verifier import rejection_reason
 
     slide, choices, first = pass_at_k_choices()
-    quote = " ".join(choices[first:first + 2])
-    question = PASS_AT_K["question"]
-    assert rejection_reason([choices[first]], Draft(question, quote, slide.id), slide.text) is None
+    draft = Question(**PASS_AT_K, answer=" ".join(choices[first:first + 2]))
+    assert rejection_reason([choices[first]], draft, slide.text) is None
     outside = next(part for part in choices if part.startswith("pass^k:"))
-    assert rejection_reason([outside], Draft(question, quote, slide.id), slide.text) is not None
-    assert rejection_reason([], Draft(question, quote, slide.id), slide.text) is not None
+    assert rejection_reason([outside], draft, slide.text) is not None
+    assert rejection_reason([], draft, slide.text) is not None
     # One changed word must fail, even though the rest of the quotation still matches.
-    changed = quote.replace("at least one", "none")
-    assert changed != quote
-    assert rejection_reason([choices[first]], Draft(question, changed, slide.id), slide.text) is not None
+    changed = draft.model_copy(update={"answer": draft.answer.replace("at least one", "none")})
+    assert changed != draft
+    assert rejection_reason([choices[first]], changed, slide.text) is not None
 
 
 @pytest.mark.parametrize(("ending", "found"), [
@@ -214,14 +213,14 @@ def test_verifier_accepts_only_a_copied_slide_passage(ending, found):
 ])
 def test_verifier_may_copy_consecutive_lines(slide_id, question, answer, copied, accepted):
     from companion import tools
-    from companion.generator import Draft
     from companion.verifier import cited_passages, rejection_reason
 
     text = tools.get_slide(slide_id).text
+    draft = Question(question=question, answer=answer, section_id=slide_id)
     # A small model may break the copied text over several lines.
     for layout in (copied, copied.replace(" 5. ", "\n5. ")):
         selected = cited_passages(text, f"ANSWER: as copied\nPASSAGE: {layout}")
-        reason = rejection_reason(selected, Draft(question, answer, slide_id), text)
+        reason = rejection_reason(selected, draft, text)
         assert (reason is None) is accepted, reason
 
 
@@ -240,9 +239,7 @@ def test_a_quote_may_leave_out_the_bullet_mark():
 
 def test_a_heading_that_repeats_the_question_is_not_an_answer():
     from companion import tools
-    from companion.contracts import Question
     from companion.evidence import output_error
-    from companion.generator import Draft
     from companion.verifier import rejection_reason
 
     # The evaluation accepted this slide title as its own answer.
@@ -252,14 +249,14 @@ def test_a_heading_that_repeats_the_question_is_not_an_answer():
     assert output_error(item, title, request="What is prompt engineering?") == "unanswerable"
     # Selecting only the heading of a longer quotation does not confirm the definition below it.
     slide = tools.get_slide("mlops#slide-64")
-    draft = Draft("What is concept drift?", "Concept Drift\nRelationship between X and y changes", slide.id)
+    draft = Question(question="What is concept drift?", section_id=slide.id,
+                     answer="Concept Drift\nRelationship between X and y changes")
     assert rejection_reason(["Concept Drift"], draft, slide.text) is not None
     assert rejection_reason(["Relationship between X and y changes"], draft, slide.text) is None
 
 
 def test_an_abbreviation_needs_a_retrieved_slide():
     from companion import tools
-    from companion.contracts import Question
     from companion.evidence import output_error
 
     # The slide lists defences for MCP servers without repeating the abbreviation.

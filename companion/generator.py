@@ -1,8 +1,7 @@
-"""The writing rules and the draft format shared by the agent and the baseline."""
+"""The writing rules and the JSON parser shared by the agent and the baseline."""
 
 import json
 import re
-from dataclasses import dataclass
 
 # Both writers need the same rules for slides, which often use bullets instead of sentences.
 COURSE_PROMPT = """Write one DAI6 practice question about the requested topic.
@@ -14,15 +13,6 @@ For example, if the slide says "Term" on one line and "A short definition." on t
 the answer is "A short definition.", never "Term is a short definition."
 Then ask a focused question that this quote answers directly. Avoid questions about URLs or slide numbers.
 Return only JSON with the keys answer, question and section_id. Use the exact slide ID."""
-
-
-@dataclass
-class Draft:
-    """Keep the source ID with the proposed answer for independent verification."""
-
-    question: str
-    expected: str
-    chunk_id: str
 
 
 def parse_json(text: str | None) -> dict | None:

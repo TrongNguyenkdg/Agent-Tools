@@ -19,7 +19,7 @@ from pydantic import BaseModel, ValidationError
 
 from companion.contracts import Question, SectionHit, Verdict
 from companion.evaluate import finished_runs
-from companion.generator import Draft, parse_json
+from companion.generator import parse_json
 from companion.llm import JUDGE_MODEL, MODEL, chat_options, get_client
 from companion.tools import bank_questions, lecture_sections
 from companion.verifier import verify
@@ -168,8 +168,7 @@ def check(pairs: list[Pair], client, path: Path) -> list[dict]:
     for pair in pairs:
         slide = slides[pair.item.section_id]
         verdict = judge(pair.item, slide, client)
-        draft = Draft(pair.item.question, pair.item.answer, slide.id)
-        accepted = verify(draft, slide, client, MODEL).accepted
+        accepted = verify(pair.item, slide, client, MODEL).accepted
         rows.append({"id": pair.id, "kind": pair.kind, "judge_model": JUDGE_MODEL, "verifier_model": MODEL,
                      "verifier_accepted": accepted, "verdict": verdict.model_dump() if verdict else None})
         print(f"{pair.id} {pair.kind:15} verifier={'accept' if accepted else 'reject'} "

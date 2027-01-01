@@ -20,7 +20,7 @@ from pydantic import TypeAdapter, ValidationError
 from companion import tools
 from companion.contracts import Question, Request, SectionHit
 from companion.evidence import output_error
-from companion.generator import COURSE_PROMPT, Draft, parse_json
+from companion.generator import COURSE_PROMPT, parse_json
 from companion.llm import API_KEY, BASE_URL, EMBED_MODEL, MODEL, chat_options, get_client
 from companion.tools import ToolError
 from companion.verifier import numbered_passages, selected_passage, verify
@@ -195,8 +195,7 @@ def verify_question(result: AgentResult, question: Question, slide: SectionHit, 
         if span:
             span.set_inputs({"question": question.question, "slide": slide.id})
         try:
-            draft = Draft(question.question, question.answer, question.section_id)
-            decision = verify(draft, slide, llm, model)
+            decision = verify(question, slide, llm, model)
         except Exception:
             # A provider failure cannot count as agreement or as a zero-cost call.
             result.tokens = result.input_tokens = result.output_tokens = None

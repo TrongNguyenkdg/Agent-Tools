@@ -6,8 +6,7 @@ lines that the model copied, and rejection_reason() compares them with the write
 
 import re
 
-from companion.contracts import SectionHit, Verification
-from companion.generator import Draft
+from companion.contracts import Question, SectionHit, Verification
 from companion.llm import MODEL, chat_options
 
 NOT_IN_SOURCE = "NOT_IN_SOURCE"
@@ -76,12 +75,12 @@ def quoted_passages(answer: str, text: str) -> list[str]:
     return []
 
 
-def rejection_reason(selected: list[str], draft: Draft, text: str) -> str | None:
+def rejection_reason(selected: list[str], draft: Question, text: str) -> str | None:
     """Compare the verifier's lines with the writer's quote. None means that they agree.
 
     The reason is saved in the trace, so we can see why a question was withheld.
     """
-    quoted = quoted_passages(draft.expected, text)
+    quoted = quoted_passages(draft.answer, text)
     if not quoted:
         return "the writer's answer is not an exact quote"
     if not selected:
@@ -172,7 +171,7 @@ def cited_passages(text: str, reply: str) -> list[str]:
     return []
 
 
-def verify(draft: Draft, slide: SectionHit, client, model: str = MODEL) -> Verification:
+def verify(draft: Question, slide: SectionHit, client, model: str = MODEL) -> Verification:
     """Let a second model call answer the question from the slide, then compare the two answers."""
     # The prompt contains the question and the slide, but not the writer's answer. Otherwise
     # the model could simply agree with it.

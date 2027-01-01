@@ -11,8 +11,8 @@ import statistics
 import time
 from pathlib import Path
 
+from companion.contracts import Question
 from companion.evaluate import FIRST_HELD_OUT, finished_runs
-from companion.generator import Draft
 from companion.llm import MODEL, get_client
 from companion.tools import lecture_sections
 from companion.verifier import verify
@@ -46,8 +46,7 @@ def main() -> None:
         key = json.dumps(item, sort_keys=True)
         if key not in verdicts:
             started = time.perf_counter()
-            draft = Draft(item["question"], item["answer"], item["section_id"])
-            decision = verify(draft, slides[item["section_id"]], client)
+            decision = verify(Question.model_validate(item), slides[item["section_id"]], client)
             seconds.append(time.perf_counter() - started)
             verdicts[key] = {"case": row["case"], **item, "passed_checks": row["passed"],
                              "accepted": decision.accepted, "selected": decision.answer,
