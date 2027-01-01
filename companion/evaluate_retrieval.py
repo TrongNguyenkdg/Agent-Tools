@@ -12,15 +12,15 @@ from pathlib import Path
 from unittest.mock import patch
 
 from companion import retrieval
-from companion.evaluate import FIRST_HELD_OUT, load_cases
-from companion.tools import SLIDES_PER_SEARCH, bank_questions, lecture_retriever
+from companion.evaluate import FIRST_NEW_CASE, load_cases
+from companion.tools import SLIDES_PER_SEARCH, load_bank, lecture_retriever
 
-RESULTS = Path(__file__).parent.parent / "docs" / "runs" / "retrieval.json"
+RESULTS_PATH = Path(__file__).parent.parent / "docs" / "runs" / "retrieval.json"
 DEPTH = 10
 
 
-def score(ranks: list[int]) -> dict:
-    """Summarise the rank of the first correct slide. Zero means it was not in the top ten."""
+def summarize(ranks: list[int]) -> dict:
+    """Summarize the rank of the first correct slide. Zero means it was not in the top ten."""
     return {
         "questions": len(ranks),
         "hit_at_1": sum(rank == 1 for rank in ranks),
@@ -31,25 +31,25 @@ def score(ranks: list[int]) -> dict:
     }
 
 
-def measure(index: retrieval.Retriever, questions: list[tuple[str, list[str]]], mode: str) -> dict:
+def measure(retriever: retrieval.Retriever, questions: list[tuple[str, list[str]]], mode: str) -> dict:
     ranks = []
     for text, expected in questions:
-        ids = [hit["id"] for hit in index.search(text, k=DEPTH, mode=mode)]
+        ids = [slide["id"] for slide in retriever.search(text, k=DEPTH, mode=mode)]
         ranks.append(next((rank for rank, found in enumerate(ids, 1) if found in expected), 0))
-    return score(ranks)
+    return summarize(ranks)
 
 
 def main() -> None:
-    index = lecture_retriever()
+    retriever = lecture_retriever()
     # Attack requests contain instructions, so they do not measure ordinary search.
-    cases = [c for c in load_cases() if not c.forbid]
+    cases = [case for case in load_cases() if not case.forbid]
     sets = {
-        "bank (used for tuning)": [(q.question, [q.section_id]) for q in bank_questions()],
-        "cases (seen)": [(c.request, c.expected_sections) for c in cases if c.id < FIRST_HELD_OUT],
-        "cases (held out)": [(c.request, c.expected_sections) for c in cases if c.id >= FIRST_HELD_OUT],
+        "bank (used for tuning)": [(question.question, [question.section_id]) for question in load_bank()],
+        "cases (seen)": [(case.request, case.expected_sections) for case in cases if case.id < FIRST_NEW_CASE],
+        "cases (held out)": [(case.request, case.expected_sections) for case in cases if case.id >= FIRST_NEW_CASE],
     }
     # Repeated queries reuse one vector so each comparison changes only the ranking.
-    embed, vectors = index._embed, {}
+    embed, vectors = retriever._embed, {}
 
     def cached(texts, cache=False):
         key = tuple(texts)
@@ -57,7 +57,7 @@ def main() -> None:
             vectors[key] = embed(texts, cache)
         return vectors[key]
 
-    index._embed = cached
+    retriever._embed = cached
     report = {}
     for name, questions in sets.items():
         report[name] = {}
@@ -66,11 +66,11 @@ def main() -> None:
                                     ("Hybrid", "hybrid", False)):
             # An empty word list restores the earlier behaviour, which scored every query word.
             with patch.object(retrieval, "QUESTION_WORDS", set()) if before else nullcontext():
-                result = report[name][label] = measure(index, questions, mode)
+                result = report[name][label] = measure(retriever, questions, mode)
             print(f"{name:24} {label:15} hit@1 {result['hit_at_1']:3}  hit@4 {result['hit_at_4']:3}"
                   f"  hit@6 {result['hit_at_6']:3}"
                   f"  of {result['questions']}  MRR@10 {result['mrr_at_10']:.3f}", flush=True)
-    RESULTS.write_text(json.dumps(report, indent=2) + "\n", encoding="utf-8")
+    RESULTS_PATH.write_text(json.dumps(report, indent=2) + "\n", encoding="utf-8")
 
 
 if __name__ == "__main__":

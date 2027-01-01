@@ -21,6 +21,6 @@ Claude Code wrote l23 to l50 for us. A [test](../tests/test_evaluate.py) checks 
 ## Demo
 
 1. We run `uv run --locked python -m companion.agent` and enter `Explain mcp`.
-2. We run `uv run --locked mlflow ui --backend-store-uri sqlite:///mlflow.db` and open `tr-fe6fb5f2e03537503d6573a569671582` (case l11, attempt 1). It shows the search, the draft, the line that the verifier copied and the verdict.
+2. We run `uv run --locked mlflow ui --backend-store-uri sqlite:///mlflow.db` and open `tr-fe6fb5f2e03537503d6573a569671582` (case l11, attempt 1). It shows the search, the draft, the line that the verifier copied and its decision.
 3. In attempt 2, `tr-d8521dfbccc903f8c5f1eec26bd944d3`, the draft is the same, but the verifier copied only a title. The question was withheld.
 4. We compare both approaches with our [results](../README.md#results) and show a [failure that is still open](FAILURE_ANALYSIS.md#9-our-safety-check-blocks-a-correct-list).

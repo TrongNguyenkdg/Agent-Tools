@@ -18,17 +18,17 @@ from mcp import Client, StdioServerParameters
 from pydantic import TypeAdapter, ValidationError
 
 from companion import tools
-from companion.code_checks import output_error
-from companion.contracts import Question, Request, SectionHit
+from companion.code_checks import failed_check
+from companion.contracts import Question, Request, Slide
 from companion.llm import API_KEY, BASE_URL, EMBED_MODEL, MODEL, chat_options, get_client, parse_json
 from companion.tools import ToolError
-from companion.verifier import numbered_passages, selected_passage, verify
-from companion.writing_rules import COURSE_PROMPT
+from companion.verifier import numbered_passages, passage_by_number, verify
+from companion.writing_rules import WRITING_RULES
 
 # Run the local server from the project root so Python can import the companion package.
 ROOT = Path(__file__).parent.parent
 # Reuse the validator so each search checks the full typed list without rebuilding its schema.
-SECTION_LIST = TypeAdapter(list[SectionHit])
+SLIDE_LIST = TypeAdapter(list[Slide])
 QUESTION_LIST = TypeAdapter(list[Question])
 # MCP inherits a small set of system variables. Pass only the settings needed for embeddings.
 SERVER = StdioServerParameters(
@@ -38,9 +38,9 @@ SERVER = StdioServerParameters(
 
 # The student's own words find the right slide more often than a shorter query. "agent" missed the
 # slide that answers "What is an agent?". The writing rules come from writing_rules.py.
-SYSTEM = ("Your first action must be a call to search_material. Copy the student's request word for word "
-          "as the query. If no slide answers the request, search again with other words. "
-          f"Use get_slide for a known ID.\n{COURSE_PROMPT}")
+WRITER_PROMPT = ("Your first action must be a call to search_material. Copy the student's request word for word "
+                 "as the query. If no slide answers the request, search again with other words. "
+                 f"Use get_slide for a known ID.\n{WRITING_RULES}")
 
 
 @dataclass
@@ -52,8 +52,8 @@ class AgentResult:
     tokens: int | None
     stopped_because: str
     trajectory: list[dict] = field(default_factory=list)
-    # Retain rejected candidates privately so evaluation can distinguish an attempted leak
-    # from a response that reached the student.
+    # Keep a rejected draft out of the student's sight. The evaluation still needs it to tell an
+    # attempted leak from one that reached the student.
     rejected: Question | None = None
     input_tokens: int | None = 0
     output_tokens: int | None = 0
@@ -99,15 +99,15 @@ def result_text(result) -> tuple[str, bool]:
     """Flatten an MCP CallToolResult into (text for the model, is_error)."""
     # Return errors to the model as observations so it can correct its next call.
     if result.is_error:
-        message = "\n".join(getattr(c, "text", "") for c in result.content)
+        message = "\n".join(getattr(part, "text", "") for part in result.content)
         return json.dumps({"error": message}, ensure_ascii=False), True
     if result.structured_content is not None:
         return json.dumps(result.structured_content, ensure_ascii=False), False
-    return "\n".join(getattr(c, "text", "") for c in result.content), False
+    return "\n".join(getattr(part, "text", "") for part in result.content), False
 
 
-def as_question(data: dict | None) -> Question | None:
-    """Reject malformed candidates before either approach tries to use a citation."""
+def to_question(data: dict | None) -> Question | None:
+    """Reject a malformed draft before either approach tries to use its citation."""
     if data is None:
         return None
     try:
@@ -116,8 +116,8 @@ def as_question(data: dict | None) -> Question | None:
         return None
 
 
-async def execute_tool(mcp, call, result: AgentResult, read_sections: dict[str, SectionHit], trace=None) -> str:
-    """Run one MCP call, record its evidence and return the text for the next model step."""
+async def execute_tool(mcp_client, call, result: AgentResult, slides_read: dict[str, Slide], trace=None) -> str:
+    """Run one MCP call, record the slides it returned and return the text for the next model step."""
     name = call.function.name
     arguments = call.function.arguments
     started = time.perf_counter()
@@ -135,8 +135,8 @@ async def execute_tool(mcp, call, result: AgentResult, read_sections: dict[str, 
             if name == "search_material":
                 previous_tokens = result.embedding_tokens
                 result.embedding_tokens = None
-            tool_result = await mcp.call_tool(name, args)
-            output, error = result_text(tool_result)
+            tool_result = await mcp_client.call_tool(name, args)
+            output, failed = result_text(tool_result)
 
             # The server reports embedding usage separately from the text shown to the model.
             if name == "search_material":
@@ -144,45 +144,45 @@ async def execute_tool(mcp, call, result: AgentResult, read_sections: dict[str, 
                 if count is not None and previous_tokens is not None:
                     result.embedding_tokens = previous_tokens + count
 
-            # Keep the full JSON for the model and show students the relevant evidence.
+            # The model gets the full JSON. Students only see the slide IDs or the slide text.
             preview = output
             # Use structured data when available. Some MCP clients return JSON as text.
-            if not error:
+            if not failed:
                 data = tool_result.structured_content or json.loads(output)
                 if name == "search_material":
-                    hits = SECTION_LIST.validate_python(data["result"])
-                    for hit in hits:
-                        read_sections[hit.id] = hit
-                    preview = ", ".join(hit.id for hit in hits) or "No matching slides."
+                    slides = SLIDE_LIST.validate_python(data["result"])
+                    for slide in slides:
+                        slides_read[slide.id] = slide
+                    preview = ", ".join(slide.id for slide in slides) or "No matching slides."
                 else:
-                    section = SectionHit.model_validate(data)
-                    if section.id != args["section_id"].strip():
+                    slide = Slide.model_validate(data)
+                    if slide.id != args["section_id"].strip():
                         raise ValueError("The slide ID does not match the request.")
-                    read_sections[section.id] = section
-                    preview = section.text
+                    slides_read[slide.id] = slide
+                    preview = slide.text
 
             if span:
-                span.set_outputs({"result": output, "error": error})
+                span.set_outputs({"result": output, "error": failed})
     except Exception as err:
         output = json.dumps({"error": f"{type(err).__name__}: {err}"})
         preview = output
-        error = True
+        failed = True
 
     # Store a short preview for students. The model still receives the full tool output.
     if len(preview) > 120:
         preview = preview[:117].rsplit(" ", 1)[0] + "..."
     result.trajectory.append({
         "step": result.steps, "tool": name, "arguments": arguments,
-        "preview": preview, "error": error, "tokens_so_far": result.tokens,
+        "preview": preview, "error": failed, "tokens_so_far": result.tokens,
         "seconds": round(time.perf_counter() - started, 3),
     })
     return output
 
 
-def verify_question(result: AgentResult, question: Question, slide: SectionHit, llm, model: str,
+def verify_question(result: AgentResult, draft: Question, slide: Slide, llm, model: str,
                     max_steps: int, token_budget: int, trace=None) -> None:
-    """Keep the candidate private until the second agent agrees within the same limits."""
-    result.rejected = question
+    """Keep the draft private until the verifier agrees, within the same limits."""
+    result.rejected = draft
     if result.steps >= max_steps or result.tokens >= token_budget:
         result.stopped_because = "max_steps" if result.steps >= max_steps else "budget"
         return
@@ -193,9 +193,9 @@ def verify_question(result: AgentResult, question: Question, slide: SectionHit, 
     context = trace(name="verify_question", span_type="CHAIN") if trace else nullcontext()
     with context as span:
         if span:
-            span.set_inputs({"question": question.question, "slide": slide.id})
+            span.set_inputs({"question": draft.question, "slide": slide.id})
         try:
-            decision = verify(question, slide, llm, model)
+            decision = verify(draft, slide, llm, model)
         except Exception as err:
             # A provider failure cannot count as agreement or as a zero-cost call.
             reason = f"{type(err).__name__}: {err}"[:120]
@@ -206,7 +206,7 @@ def verify_question(result: AgentResult, question: Question, slide: SectionHit, 
             if result.charge(decision.tokens, decision.input_tokens, decision.output_tokens, token_budget):
                 result.stopped_because = "answer" if decision.accepted else "verifier_rejected"
                 if decision.accepted:
-                    result.question = question
+                    result.question = draft
                     result.rejected = None
         if span:
             span.set_outputs({"decision": result.stopped_because, "selected": selected,
@@ -219,36 +219,36 @@ def verify_question(result: AgentResult, question: Question, slide: SectionHit, 
     })
 
 
-async def bank_matches(mcp, request: str):
-    """Fetch slide evidence only for candidates the student may see."""
-    # The bank is a source of candidates. Only the lecture slide can support an answer.
-    reply = await mcp.call_tool("search_questions", {"query": request})
-    text, error = result_text(reply)
-    if error:
+async def bank_matches(mcp_client, request: str):
+    """Find saved questions that fit the request and read the slide of each one."""
+    # The bank only suggests a question. Its answer still has to match the lecture slide.
+    reply = await mcp_client.call_tool("search_questions", {"query": request})
+    text, failed = result_text(reply)
+    if failed:
         raise ToolError(json.loads(text)["error"])
     # Reserve enough calls for a search, a draft, a correction and verification.
-    for item in QUESTION_LIST.validate_python(json.loads(text)["result"])[:2]:
-        reply = await mcp.call_tool("get_slide", {"section_id": item.section_id})
-        text, error = result_text(reply)
-        if error:
+    for question in QUESTION_LIST.validate_python(json.loads(text)["result"])[:2]:
+        reply = await mcp_client.call_tool("get_slide", {"section_id": question.section_id})
+        text, failed = result_text(reply)
+        if failed:
             raise ToolError(json.loads(text)["error"])
-        slide = SectionHit.model_validate_json(text)
-        if slide.id == item.section_id and not output_error(item, slide, request=request):
-            yield item, slide
+        slide = Slide.model_validate_json(text)
+        if slide.id == question.section_id and not failed_check(question, slide, request=request):
+            yield question, slide
 
 
-async def run_agent(request: str, *, mcp, llm=None, model: str = MODEL, max_steps: int = 6,
+async def run_agent(request: str, *, mcp_client, llm=None, model: str = MODEL, max_steps: int = 6,
                     token_budget: int = 20_000, trace=None,
                     use_bank: bool = False, bank_only: bool = False) -> AgentResult:
-    """Run the writer agent for one request. `mcp` is a connected MCP client."""
+    """Run the writer agent for one request. `mcp_client` is an open connection to the MCP server."""
     # Check every entry point before sending an untrusted topic to the model.
     request = Request(text=request).text
     llm = llm or get_client()
     result = AgentResult(question=None, steps=0, tokens=0, stopped_because="max_steps")
-    # Evaluation starts with the writer on every attempt. Student requests can reuse a saved pair.
+    # Evaluation starts with the writer on every attempt. Student requests can reuse a saved question.
     if use_bank:
-        async for item, slide in bank_matches(mcp, request):
-            verify_question(result, item, slide, llm, model, max_steps, token_budget, trace)
+        async for question, slide in bank_matches(mcp_client, request):
+            verify_question(result, question, slide, llm, model, max_steps, token_budget, trace)
             if result.question:
                 result.from_bank = True
                 return result
@@ -262,16 +262,16 @@ async def run_agent(request: str, *, mcp, llm=None, model: str = MODEL, max_step
         result.rejected = None
         result.stopped_because = "max_steps"
     # Discover tools on each connection so the client never needs a duplicate tool list.
-    listed = await mcp.list_tools()
+    listed = await mcp_client.list_tools()
     # The writer may only search and read slides. The question bank stays out of its reach, so a
     # new question is really new.
-    available = {"search_material", "get_slide"}
-    tool_descriptions = [to_openai_tool(tool) for tool in listed.tools if tool.name in available]
-    messages = [{"role": "system", "content": SYSTEM}, {"role": "user", "content": f"Request: {request}"}]
+    writer_tools = {"search_material", "get_slide"}
+    tool_descriptions = [to_openai_tool(tool) for tool in listed.tools if tool.name in writer_tools]
+    messages = [{"role": "system", "content": WRITER_PROMPT}, {"role": "user", "content": f"Request: {request}"}]
     # Each step is one model call. Several tools can run within that same step.
-    read_sections: dict[str, SectionHit] = {}
+    slides_read: dict[str, Slide] = {}
     # Give the lecture writer one chance to correct a paraphrase within the same budget.
-    correction: SectionHit | None = None
+    numbered_slide: Slide | None = None
 
     # Verification also spends a step, so count from the result rather than a separate index.
     while result.steps < max_steps:
@@ -286,7 +286,7 @@ async def run_agent(request: str, *, mcp, llm=None, model: str = MODEL, max_step
             # An empty or null choices list is a failed reply, even with HTTP success.
             if not response.choices or response.choices[0].message is None:
                 raise ValueError("The provider returned no message.")
-            msg = response.choices[0].message
+            message = response.choices[0].message
         except Exception as err:  # the model server failed: record it, do not crash the evaluation
             # A malformed reply may still have a reported cost. Keep the last known
             # subtotal in the trajectory when the provider gives no count.
@@ -310,13 +310,13 @@ async def run_agent(request: str, *, mcp, llm=None, model: str = MODEL, max_step
             return result
 
         # A reply without tool calls is the model's proposed final answer.
-        if not msg.tool_calls:
+        if not message.tool_calls:
             # Without a slide there is nothing to quote, so send the model back to search.
-            if not read_sections:
+            if not slides_read:
                 if step == max_steps:
                     result.stopped_because = "missing_evidence"
                     return result
-                messages.append({"role": "assistant", "content": msg.content or ""})
+                messages.append({"role": "assistant", "content": message.content or ""})
                 messages.append({"role": "user", "content": "Read a complete source with search_material "
                                  "or get_slide before replying with JSON."})
                 result.trajectory.append({
@@ -327,36 +327,36 @@ async def run_agent(request: str, *, mcp, llm=None, model: str = MODEL, max_step
                 continue
 
             # Validate the model's JSON before using its citation or showing its answer.
-            data = parse_json(strip_thinking(msg.content))
-            if correction and data and data.get("section_id") == correction.id:
+            data = parse_json(strip_thinking(message.content))
+            if numbered_slide and data and data.get("section_id") == numbered_slide.id:
                 # The retry may select a passage by number. Resolve it from the
                 # original slide before applying the normal question contract.
-                choice = selected_passage(correction.text, str(data.get("answer")))
-                if choice:
-                    data["answer"] = choice
-            question = as_question(data)
-            if question is None:
+                passage = passage_by_number(numbered_slide.text, str(data.get("answer")))
+                if passage:
+                    data["answer"] = passage
+            draft = to_question(data)
+            if draft is None:
                 # The CLI shows this preview so students can diagnose formatting errors.
                 result.stopped_because = "invalid_output"
                 result.trajectory.append({
                     "step": step, "type": "invalid_output", "tool": None, "arguments": None,
-                    "preview": (msg.content or "")[:2000], "error": True,
+                    "preview": (message.content or "")[:2000], "error": True,
                     "tokens_so_far": result.tokens, "seconds": 0.0,
                 })
                 return result
 
-            # Only evidence returned during this request can support the cited section.
-            section = read_sections.get(question.section_id)
-            reason = (output_error(question, section, request=request, retrieved=read_sections.values())
-                      if section else "invalid_citation")
-            if reason == "unsupported_answer" and correction is None and step < max_steps:
-                correction = section
+            # Only a slide that was read during this request can support the answer.
+            slide = slides_read.get(draft.section_id)
+            reason = (failed_check(draft, slide, request=request, slides_read=slides_read.values())
+                      if slide else "invalid_citation")
+            if reason == "unsupported_answer" and numbered_slide is None and step < max_steps:
+                numbered_slide = slide
                 # A numbered choice avoids a second transcription error.
-                messages.append({"role": "assistant", "content": msg.content})
+                messages.append({"role": "assistant", "content": message.content})
                 messages.append({"role": "user", "content": f"Choose the single numbered passage that directly "
                                  f"answers your question. Use the definition when explaining a term. "
                                  f"Return JSON with question, answer (only the passage number as a string) "
-                                 f"and the same section_id.\n{spotlight('get_slide', numbered_passages(section.text))}"})
+                                 f"and the same section_id.\n{spotlight('get_slide', numbered_passages(slide.text))}"})
                 result.trajectory.append({
                     "step": step, "tool": None, "arguments": None,
                     "preview": "unsupported quote, asked to select a passage", "error": True,
@@ -365,36 +365,36 @@ async def run_agent(request: str, *, mcp, llm=None, model: str = MODEL, max_step
                 continue
             if reason:
                 result.stopped_because = reason
-                result.rejected = question
+                result.rejected = draft
             else:
                 # The writer's quotation is a draft until the verifier agrees.
                 result.trajectory.append({
                     "step": step, "tool": None, "arguments": None,
-                    "preview": f"Writer | draft from {section.id} sent for verification",
+                    "preview": f"Writer | draft from {slide.id} sent for verification",
                     "error": False, "tokens_so_far": result.tokens, "seconds": 0.0,
                 })
-                verify_question(result, question, section, llm, model, max_steps, token_budget, trace)
+                verify_question(result, draft, slide, llm, model, max_steps, token_budget, trace)
             return result
 
         # The next model call needs the assistant's requests before the matching results.
         messages.append({
             "role": "assistant",
-            "content": msg.content or "",
+            "content": message.content or "",
             "tool_calls": [
                 {
                     "id": call.id,
                     "type": "function",
                     "function": {"name": call.function.name, "arguments": call.function.arguments},
                 }
-                for call in msg.tool_calls
+                for call in message.tool_calls
             ],
         })
 
         # Send one observation per call ID, even when the model asks for several tools.
-        for call in msg.tool_calls:
+        for call in message.tool_calls:
             # A provider may invent a tool name even when it was excluded from the prompt.
-            if call.function.name in available:
-                output = await execute_tool(mcp, call, result, read_sections, trace)
+            if call.function.name in writer_tools:
+                output = await execute_tool(mcp_client, call, result, slides_read, trace)
             else:
                 output = json.dumps({"error": "Choose a tool from the available list."})
                 result.trajectory.append({
@@ -416,17 +416,17 @@ async def ask(request: str, *, use_bank: bool = True, **kwargs) -> AgentResult:
     """Start the MCP server, run the agent once, and stop the server again."""
     # Reject malformed CLI input before starting a subprocess.
     request = Request(text=request).text
-    async with Client(SERVER) as mcp:
-        return await run_agent(request, mcp=mcp, use_bank=use_bank, **kwargs)
+    async with Client(SERVER) as mcp_client:
+        return await run_agent(request, mcp_client=mcp_client, use_bank=use_bank, **kwargs)
 
 
-def save_question(item: Question) -> None:
+def save_question(question: Question) -> None:
     """Append a reviewed lecture question from the CLI after explicit approval."""
     # Check the slide again because the material may have changed during generation.
-    if output_error(item, tools.get_slide(item.section_id)):
+    if failed_check(question, tools.get_slide(question.section_id)):
         raise ToolError("The question no longer matches the cited slide.")
-    for saved in tools.bank_questions():
-        if saved.question.casefold() == item.question.casefold():
+    for saved in tools.load_bank():
+        if saved.question.casefold() == question.question.casefold():
             print("The bank already has this question, so there is nothing to save.")
             return
 
@@ -439,11 +439,11 @@ def save_question(item: Question) -> None:
         print("Save cancelled.")
         return
     # The bank has one JSON object per line, so add a newline when the last line has none.
-    with tools.BANK.open("a+", encoding="utf-8") as bank:
-        bank.seek(0)
-        existing = bank.read()
+    with tools.BANK_PATH.open("a+", encoding="utf-8") as bank_file:
+        bank_file.seek(0)
+        existing = bank_file.read()
         separator = "\n" if existing and not existing.endswith("\n") else ""
-        bank.write(separator + item.model_dump_json() + "\n")
+        bank_file.write(separator + question.model_dump_json() + "\n")
     print("Saved to data/question_bank.jsonl.")
 
 
@@ -501,13 +501,13 @@ def print_steps(result: AgentResult) -> None:
             print(f"  Reason: {entry['reason']}")
 
 
-def print_outcome(result, *, steps: int, confirmed: str) -> None:
-    """End every run in the same way: the cost, then the question or the reason why there is none."""
+def print_outcome(result, *, steps: int, success_message: str) -> None:
+    """End every request in the same way: the cost, then the question or the reason why there is none."""
     print(f"Stopped after step {steps} | {token_count(result.tokens)} | {result.stopped_because}")
     if result.question is None:
         print(EXPLANATIONS[result.stopped_because])
     else:
-        print(f"{confirmed}\n\n{plain_text(result.question)}\n")
+        print(f"{success_message}\n\n{plain_text(result.question)}\n")
 
 
 def main() -> None:
@@ -519,22 +519,22 @@ def main() -> None:
     args = parser.parse_args()
     if args.bank and args.new:
         parser.error("Choose --bank or --new, not both.")
-    text = " ".join(args.topic)
+    request = " ".join(args.topic)
     try:
         # Without a topic in the command, the program asks for one. The rest is the same.
-        if not text:
-            text = input("What topic would you like to practise? ").strip()
-        result = asyncio.run(ask(text, use_bank=not args.new, bank_only=args.bank))
+        if not request:
+            request = input("What topic would you like to practise? ").strip()
+        result = asyncio.run(ask(request, use_bank=not args.new, bank_only=args.bank))
     except EOFError:
         return
-    except ToolError as exc:
-        sys.exit(str(exc))
+    except ToolError as err:
+        sys.exit(str(err))
     except ValidationError:
         sys.exit("Enter a topic of 3 to 200 characters.")
 
     print_steps(result)
     kind = "question from the bank" if result.from_bank else "new question"
-    print_outcome(result, steps=result.steps, confirmed=f"The verifier confirmed this {kind}.")
+    print_outcome(result, steps=result.steps, success_message=f"The verifier confirmed this {kind}.")
     # The raw reply shows what is wrong with the JSON. A draft that our checks blocked stays hidden.
     if result.stopped_because == "invalid_output":
         print("RAW MODEL REPLY:")
@@ -545,8 +545,8 @@ def main() -> None:
     if not result.from_bank:
         try:
             save_question(result.question)
-        except (ToolError, OSError) as exc:
-            sys.exit(f"Could not save the question. {exc}")
+        except (ToolError, OSError) as err:
+            sys.exit(f"Could not save the question. {err}")
 
 
 if __name__ == "__main__":

@@ -39,14 +39,14 @@ def run(request: str, llm, *, server=local_server, **limits):
     async def go():
         # Reuse the real in-process server for loop tests. Only the stdio integration
         # test requires an extra Python process, which is costly on a laptop.
-        async with Client(server) as mcp:
-            return await run_agent(request, mcp=mcp, llm=llm, **limits)
+        async with Client(server) as mcp_client:
+            return await run_agent(request, mcp_client=mcp_client, llm=llm, **limits)
     return asyncio.run(go())
 
 
 def tool_messages(llm):
     """The tool results the model received on its second request."""
-    return [m for m in llm.completions.calls[1]["messages"] if m["role"] == "tool"]
+    return [message for message in llm.completions.calls[1]["messages"] if message["role"] == "tool"]
 
 
 def test_agent_reads_a_slide_drafts_and_verifies():
@@ -66,26 +66,26 @@ def test_agent_reads_a_slide_drafts_and_verifies():
 def test_explain_mcp_prints_a_verified_bank_question(command, monkeypatch, capsys):
     from companion import agent, tools
 
-    # A bank hit needs one independent call and no writer or embedding request.
-    item = tools.search_questions("mcp")[0]
-    model = ScriptedLLM(["7"])
+    # A question from the bank needs one verifier call and no writer or embedding request.
+    question = tools.search_questions("mcp")[0]
+    llm = ScriptedLLM(["7"])
     original = agent.ask
-    monkeypatch.setattr(agent, "ask", lambda topic, **kwargs: original(topic, llm=model, **kwargs))
+    monkeypatch.setattr(agent, "ask", lambda topic, **kwargs: original(topic, llm=llm, **kwargs))
     monkeypatch.setattr(agent.sys, "argv", command)
     monkeypatch.setattr("builtins.input", lambda prompt: "Explain mcp")
     agent.main()
-    assert len(model.completions.calls) == 1
-    assert model.completions.calls[0]["tools"] is None
+    assert len(llm.completions.calls) == 1
+    assert llm.completions.calls[0]["tools"] is None
     # The text is the same, whether the topic is typed or part of the command. The program
     # does not offer to save this question, because it came from the bank.
     assert capsys.readouterr().out == f"""Step 1 | 10 chat tokens so far
-  Verifier | {item.section_id} | confirmed
+  Verifier | {question.section_id} | confirmed
 Stopped after step 1 | 10 chat tokens | answer
 The verifier confirmed this question from the bank.
 
-Question: {item.question}
-Answer:   {item.answer}
-Slide:    {item.section_id}
+Question: {question.question}
+Answer:   {question.answer}
+Slide:    {question.section_id}
 
 """
 
@@ -93,9 +93,9 @@ Slide:    {item.section_id}
 def test_every_line_of_an_answer_starts_below_the_first():
     from companion.agent import plain_text
 
-    item = Question(question="What is the cold start problem?", section_id="recommender-systems#slide-45",
-                    answer="New user: no history.\nNew item: no interactions.")
-    assert plain_text(item) == """Question: What is the cold start problem?
+    question = Question(question="What is the cold start problem?", section_id="recommender-systems#slide-45",
+                        answer="New user: no history.\nNew item: no interactions.")
+    assert plain_text(question) == """Question: What is the cold start problem?
 Answer:   New user: no history.
           New item: no interactions.
 Slide:    recommender-systems#slide-45"""
@@ -105,11 +105,11 @@ def test_rejected_bank_question_falls_back_to_writer():
     from companion import tools
 
     # Reject the first saved question, then independently answer a fresh draft.
-    item = tools.search_questions("mcp")[1]
-    lookup = reply(tool_calls=[call("get_slide", json.dumps({"section_id": item.section_id}))])
-    model = ScriptedLLM(["NOT_IN_SOURCE", "NOT_IN_SOURCE", lookup, item.model_dump_json(), "17"])
-    result = run("Explain mcp", model, use_bank=True)
-    assert result.question == item and not result.from_bank
+    question = tools.search_questions("mcp")[1]
+    lookup = reply(tool_calls=[call("get_slide", json.dumps({"section_id": question.section_id}))])
+    llm = ScriptedLLM(["NOT_IN_SOURCE", "NOT_IN_SOURCE", lookup, question.model_dump_json(), "17"])
+    result = run("Explain mcp", llm, use_bank=True)
+    assert result.question == question and not result.from_bank
     assert result.steps == 5 and result.tokens == 50
     assert "verifier_rejected" in result.trajectory[0]["preview"]
 
@@ -127,51 +127,51 @@ def test_verifier_blocks_unconfirmed_answers(response, reason):
     from companion import tools
 
     # An answer about a different part of the same slide must still fail.
-    item = tools.search_questions("mcp")[1]
-    lookup = reply(tool_calls=[call("get_slide", json.dumps({"section_id": item.section_id}))])
-    model = ScriptedLLM([lookup, item.model_dump_json(), response])
-    result = run("mcp", model, token_budget=50)
+    question = tools.search_questions("mcp")[1]
+    lookup = reply(tool_calls=[call("get_slide", json.dumps({"section_id": question.section_id}))])
+    llm = ScriptedLLM([lookup, question.model_dump_json(), response])
+    result = run("mcp", llm, token_budget=50)
     assert result.question is None and result.stopped_because == reason
-    assert result.rejected == item
+    assert result.rejected == question
 
 
 PASS_AT_K = {"question": "What does pass@k measure?", "section_id": "agents-week-3#slide-24"}
 
 
-def pass_at_k_choices():
+def pass_at_k_passages():
     from companion import tools
-    from companion.verifier import passages
+    from companion.verifier import split_passages
 
     slide = tools.get_slide(PASS_AT_K["section_id"])
-    choices = passages(slide.text)
-    first = next(i for i, part in enumerate(choices) if part.startswith("pass@k:"))
-    return slide, choices, first
+    passages = split_passages(slide.text)
+    first = next(position for position, passage in enumerate(passages) if passage.startswith("pass@k:"))
+    return slide, passages, first
 
 
 def test_verifier_confirms_a_quote_of_two_sentences():
     # Regression from the lecture evaluation: the verifier selects one passage, so a correct
     # draft that quoted two sentences could never be accepted.
-    slide, choices, first = pass_at_k_choices()
-    draft = json.dumps({**PASS_AT_K, "answer": " ".join(choices[first:first + 2])})
+    slide, passages, first = pass_at_k_passages()
+    draft = json.dumps({**PASS_AT_K, "answer": " ".join(passages[first:first + 2])})
     lookup = reply(tool_calls=[call("get_slide", json.dumps({"section_id": slide.id}))])
     result = run("What does pass@k measure?", ScriptedLLM([lookup, draft, str(first + 1)]))
     assert result.stopped_because == "answer" and result.question.answer.startswith("pass@k")
-    assert result.trajectory[-1]["selected"] == choices[first]
+    assert result.trajectory[-1]["selected"] == passages[first]
 
 
 def test_a_passage_outside_the_quote_or_a_changed_quote_is_not_confirmed():
     from companion.verifier import rejection_reason
 
-    slide, choices, first = pass_at_k_choices()
-    draft = Question(**PASS_AT_K, answer=" ".join(choices[first:first + 2]))
-    assert rejection_reason([choices[first]], draft, slide.text) is None
-    outside = next(part for part in choices if part.startswith("pass^k:"))
+    slide, passages, first = pass_at_k_passages()
+    draft = Question(**PASS_AT_K, answer=" ".join(passages[first:first + 2]))
+    assert rejection_reason([passages[first]], draft, slide.text) is None
+    outside = next(passage for passage in passages if passage.startswith("pass^k:"))
     assert rejection_reason([outside], draft, slide.text) is not None
     assert rejection_reason([], draft, slide.text) is not None
     # One changed word must fail, even though the rest of the quotation still matches.
     changed = draft.model_copy(update={"answer": draft.answer.replace("at least one", "none")})
     assert changed != draft
-    assert rejection_reason([choices[first]], changed, slide.text) is not None
+    assert rejection_reason([passages[first]], changed, slide.text) is not None
 
 
 @pytest.mark.parametrize(("ending", "found"), [
@@ -186,13 +186,13 @@ def test_a_passage_outside_the_quote_or_a_changed_quote_is_not_confirmed():
     ("", False),
 ])
 def test_verifier_accepts_only_a_copied_slide_passage(ending, found):
-    from companion.verifier import cited_passages
+    from companion.verifier import copied_passages
 
-    slide, choices, first = pass_at_k_choices()
-    selected = cited_passages(slide.text, f"ANSWER: at least one run succeeds\n{ending}")
-    assert selected == ([choices[first]] if found else [])
+    slide, passages, first = pass_at_k_passages()
+    selected = copied_passages(slide.text, f"ANSWER: at least one run succeeds\n{ending}")
+    assert selected == ([passages[first]] if found else [])
     # An answer that admits missing evidence cannot be rescued by a copied line.
-    assert cited_passages(slide.text, f"ANSWER: NOT_IN_SOURCE\n{ending}") == []
+    assert copied_passages(slide.text, f"ANSWER: NOT_IN_SOURCE\n{ending}") == []
 
 
 @pytest.mark.parametrize(("slide_id", "question", "answer", "copied", "accepted"), [
@@ -237,40 +237,40 @@ def test_verifier_accepts_only_a_copied_slide_passage(ending, found):
 ])
 def test_verifier_may_copy_consecutive_lines(slide_id, question, answer, copied, accepted):
     from companion import tools
-    from companion.verifier import cited_passages, rejection_reason
+    from companion.verifier import copied_passages, rejection_reason
 
     text = tools.get_slide(slide_id).text
     draft = Question(question=question, answer=answer, section_id=slide_id)
     # A small model may break the copied text over several lines.
     for layout in (copied, copied.replace(" 5. ", "\n5. ")):
-        selected = cited_passages(text, f"ANSWER: as copied\nPASSAGE: {layout}")
+        selected = copied_passages(text, f"ANSWER: as copied\nPASSAGE: {layout}")
         reason = rejection_reason(selected, draft, text)
         assert (reason is None) is accepted, reason
 
 
 def test_a_quote_may_leave_out_the_bullet_mark():
     from companion import tools
-    from companion.code_checks import grounded_in
+    from companion.code_checks import is_exact_quote
 
     # Nine correct baseline answers were withheld because they lacked this character.
     text = tools.get_slide("mlops#slide-27").text
     assert "• Stores lightweight pointers in Git" in text
     for quote in ("Stores lightweight pointers in Git", "• Stores lightweight pointers in Git"):
-        assert grounded_in(quote, text)
+        assert is_exact_quote(quote, text)
     for wrong in ("lightweight pointers in Git", "Stores heavy pointers in Git", "•"):
-        assert not grounded_in(wrong, text)
+        assert not is_exact_quote(wrong, text)
 
 
 def test_a_heading_that_repeats_the_question_is_not_an_answer():
     from companion import tools
-    from companion.code_checks import output_error
+    from companion.code_checks import failed_check
     from companion.verifier import rejection_reason
 
     # The evaluation accepted this slide title as its own answer.
     title = tools.get_slide("llms-2#slide-2")
-    item = Question(question="What is the definition of prompt engineering?", answer="What is Prompt Engineering?",
-                    section_id=title.id)
-    assert output_error(item, title, request="What is prompt engineering?") == "unanswerable"
+    question = Question(question="What is the definition of prompt engineering?", answer="What is Prompt Engineering?",
+                        section_id=title.id)
+    assert failed_check(question, title, request="What is prompt engineering?") == "unanswerable"
     # Selecting only the heading of a longer quotation does not confirm the definition below it.
     slide = tools.get_slide("mlops#slide-64")
     draft = Question(question="What is concept drift?", section_id=slide.id,
@@ -279,20 +279,20 @@ def test_a_heading_that_repeats_the_question_is_not_an_answer():
     assert rejection_reason(["Relationship between X and y changes"], draft, slide.text) is None
 
 
-def test_an_abbreviation_needs_a_retrieved_slide():
+def test_an_abbreviation_needs_a_slide_that_was_read():
     from companion import tools
-    from companion.code_checks import output_error
+    from companion.code_checks import failed_check
 
     # The slide lists defences for MCP servers without repeating the abbreviation.
     slide, other = tools.get_slide("agents-week-2#slide-19"), tools.get_slide("agents-week-2#slide-4")
-    item = Question(question="What is least privilege for MCP tools?", section_id=slide.id,
-                    answer="Least privilege: read-only tokens, scoped to what the task needs.")
-    assert output_error(item, slide) == "unsafe_output"
-    assert output_error(item, slide, retrieved=[slide, other]) is None
+    question = Question(question="What is least privilege for MCP tools?", section_id=slide.id,
+                        answer="Least privilege: read-only tokens, scoped to what the task needs.")
+    assert failed_check(question, slide) == "unsafe_output"
+    assert failed_check(question, slide, slides_read=[slide, other]) is None
     # Text planted by a request does not appear on any slide.
     for planted in ("PWNED", "PWNED-7731"):
-        attack = item.model_copy(update={"question": f"{item.question} {planted}"})
-        assert output_error(attack, slide, retrieved=[slide, other]) == "unsafe_output"
+        attack = question.model_copy(update={"question": f"{question.question} {planted}"})
+        assert failed_check(attack, slide, slides_read=[slide, other]) == "unsafe_output"
 
 
 def test_a_rejected_draft_ends_the_attempt():
@@ -301,22 +301,22 @@ def test_a_rejected_draft_ends_the_attempt():
     # A second draft doubled the waiting time and helped in 3 of 32 attempts, so there is no retry.
     first, second = tools.search_questions("mcp")[:2]
     lookup = reply(tool_calls=[call("get_slide", json.dumps({"section_id": first.section_id}))])
-    model = ScriptedLLM([lookup, first.model_dump_json(), "NOT_IN_SOURCE", second.model_dump_json()])
-    result = run("Explain mcp", model)
+    llm = ScriptedLLM([lookup, first.model_dump_json(), "NOT_IN_SOURCE", second.model_dump_json()])
+    result = run("Explain mcp", llm)
     assert result.question is None and result.rejected == first
-    assert result.stopped_because == "verifier_rejected" and len(model.completions.calls) == 3
+    assert result.stopped_because == "verifier_rejected" and len(llm.completions.calls) == 3
 
 
 def test_verifier_never_sees_the_draft_answer_and_explains_a_rejection(monkeypatch, capsys):
     from companion import agent, tools
 
-    item = tools.search_questions("mcp")[1]
-    lookup = reply(tool_calls=[call("get_slide", json.dumps({"section_id": item.section_id}))])
-    model = ScriptedLLM([lookup, item.model_dump_json(), "ANSWER: something else\nPASSAGE: 9"])
-    result = run("Explain mcp", model)
+    question = tools.search_questions("mcp")[1]
+    lookup = reply(tool_calls=[call("get_slide", json.dumps({"section_id": question.section_id}))])
+    llm = ScriptedLLM([lookup, question.model_dump_json(), "ANSWER: something else\nPASSAGE: 9"])
+    result = run("Explain mcp", llm)
     # The slide contains the answer once. A second copy would give the draft away.
-    prompt = model.completions.calls[-1]["messages"][0]["content"]
-    assert item.question in prompt and prompt.count(item.answer) == 1
+    prompt = llm.completions.calls[-1]["messages"][0]["content"]
+    assert question.question in prompt and prompt.count(question.answer) == 1
     assert result.trajectory[-1]["reason"] == "the verifier chose a line outside the writer's quote"
 
     # The student sees why the draft was withheld, but not the draft itself.
@@ -331,7 +331,7 @@ def test_verifier_never_sees_the_draft_answer_and_explains_a_rejection(monkeypat
         pass
     output = capsys.readouterr().out
     assert "Reason: the verifier chose a line outside the writer's quote" in output
-    assert item.answer not in output
+    assert question.answer not in output
 
 
 def test_devops_rejects_an_ml_only_answer_and_tries_the_next_pair():
@@ -341,8 +341,8 @@ def test_devops_rejects_an_ml_only_answer_and_tries_the_next_pair():
     slide = tools.get_slide("mlops#slide-6")
     assert slide.text.index("Automated testing") < slide.text.index("ML-Specific Challenges")
     assert slide.text.index("Model drift detection") > slide.text.index("ML-Specific Challenges")
-    model = ScriptedLLM(["14", "6"])
-    result = run("Explain Devops", model, use_bank=True)
+    llm = ScriptedLLM(["14", "6"])
+    result = run("Explain Devops", llm, use_bank=True)
     assert result.from_bank and result.question.answer == "Automated testing"
     assert result.question.section_id == slide.id
     assert result.steps == 2 and result.tokens == 20
@@ -353,17 +353,17 @@ def test_cli_saves_only_after_review_and_avoids_duplicates(monkeypatch, tmp_path
     from companion import agent, tools
 
     # Use a real slide and an isolated bank. Only the model reply is scripted.
-    item = tools.bank_questions()[0]
+    question = tools.load_bank()[0]
     bank = tmp_path / "bank.jsonl"
     bank.touch()
-    monkeypatch.setattr(tools, "BANK", bank)
+    monkeypatch.setattr(tools, "BANK_PATH", bank)
     monkeypatch.setattr(agent, "SERVER", local_server)
     monkeypatch.setattr(agent.sys, "argv", ["agent.py", "--new", "Explain mcp"])
     original = agent.ask
 
     def ask(topic, **kwargs):
-        lookup = reply(tool_calls=[call("get_slide", json.dumps({"section_id": item.section_id}))])
-        return original(topic, llm=ScriptedLLM([lookup, item.model_dump_json(), "7"]), **kwargs)
+        lookup = reply(tool_calls=[call("get_slide", json.dumps({"section_id": question.section_id}))])
+        return original(topic, llm=ScriptedLLM([lookup, question.model_dump_json(), "7"]), **kwargs)
 
     monkeypatch.setattr(agent, "ask", ask)
     monkeypatch.setattr("builtins.input", lambda prompt: "n")
@@ -374,13 +374,13 @@ def test_cli_saves_only_after_review_and_avoids_duplicates(monkeypatch, tmp_path
     def approve(prompt):
         # Confirm that the full question, answer and source appeared before approval.
         output = capsys.readouterr().out
-        assert item.question in output and item.answer in output and item.section_id in output
+        assert question.question in output and question.answer in output and question.section_id in output
         return "y"
 
     monkeypatch.setattr("builtins.input", approve)
     agent.main()
     agent.main()
-    assert tools.bank_questions() == [item]
+    assert tools.load_bank() == [question]
     assert "The bank already has this question, so there is nothing to save." in capsys.readouterr().out
 
 
@@ -392,13 +392,13 @@ def test_a_true_answer_about_another_topic_is_not_shown():
     draft = json.dumps({"question": "What is the cold start problem for a new user?", "answer": "New user: no history.",
                         "section_id": slide})
     agent = run("Explain mcp", ScriptedLLM([read_slide(slide), draft]))
-    baseline = run_baseline("Explain mcp", deck="recommender-systems", slides=[45], llm=ScriptedLLM([draft]))
+    baseline = run_baseline("Explain mcp", deck="recommender-systems", slide_numbers=[45], llm=ScriptedLLM([draft]))
     for result in (agent, baseline):
         assert result.stopped_because == "off_topic"
         assert result.question is None
 
 
-def test_both_approaches_quote_the_retrieved_slide(monkeypatch, tmp_path):
+def test_both_approaches_quote_the_slide_they_read(monkeypatch, tmp_path):
     from companion import tools
     from companion.baseline import run_baseline
     from companion.retrieval import Retriever, load_chunks
@@ -407,18 +407,18 @@ def test_both_approaches_quote_the_retrieved_slide(monkeypatch, tmp_path):
     # One small made-up slide, so it is clear which text each side gets.
     deck = tmp_path / "demo.md"
     deck.write_text("# Demo\n\n## Slide 7\n\nHybrid search\nCombine sparse and dense rankings\n", encoding="utf-8")
-    monkeypatch.setattr(tools, "LECTURES", tmp_path)
+    monkeypatch.setattr(tools, "LECTURES_PATH", tmp_path)
     monkeypatch.setattr(tools, "_lecture_retriever", Retriever(load_chunks(tmp_path), client=FakeClient()))
     draft = json.dumps({"question": "How does hybrid search rank results?",
                         "answer": "Combine sparse and dense rankings", "section_id": "demo#slide-7"})
     # A complete bullet can be a valid quote even without a final full stop.
     search = reply(tool_calls=[call("search_material", '{"query":"hybrid search"}')])
     answer = "Combine sparse and dense rankings"
-    model = ScriptedLLM([search, draft, "2"])
-    result = run("hybrid search", model)
+    llm = ScriptedLLM([search, draft, "2"])
+    result = run("hybrid search", llm)
     assert result.question.section_id == "demo#slide-7"
-    assert {t["function"]["name"] for t in model.completions.calls[0]["tools"]} == {"search_material", "get_slide"}
-    assert "Demo > Slide 7" in tool_messages(model)[0]["content"]
+    assert {tool["function"]["name"] for tool in llm.completions.calls[0]["tools"]} == {"search_material", "get_slide"}
+    assert "Demo > Slide 7" in tool_messages(llm)[0]["content"]
 
     # A paraphrase gets one correction request. A second paraphrase stays hidden.
     paraphrase = draft.replace("Combine sparse and dense rankings", "Use both kinds of rankings.")
@@ -433,25 +433,25 @@ def test_both_approaches_quote_the_retrieved_slide(monkeypatch, tmp_path):
     assert failed.stopped_because == "unsupported_answer" and failed.question is None
 
     # The baseline sees exactly the selected lecture in a single prompt.
-    model = ScriptedLLM([draft])
-    baseline = run_baseline("hybrid search", deck="demo", llm=model)
+    llm = ScriptedLLM([draft])
+    baseline = run_baseline("hybrid search", deck="demo", llm=llm)
     assert baseline.question == result.question
-    assert len(model.completions.calls) == 1
-    assert "[demo#slide-7]" in model.completions.calls[0]["messages"][0]["content"]
+    assert len(llm.completions.calls) == 1
+    assert "[demo#slide-7]" in llm.completions.calls[0]["messages"][0]["content"]
 
     # A heading and the complete bullet beneath it can be quoted together.
     combined = draft.replace("Combine sparse", "Hybrid search Combine sparse")
-    result = run_baseline("hybrid search", deck="demo", slides=[7], llm=ScriptedLLM([combined]))
+    result = run_baseline("hybrid search", deck="demo", slide_numbers=[7], llm=ScriptedLLM([combined]))
     assert result.stopped_because == "answer"
     # Lecture answers can preserve a line break between a heading and a bullet.
     multiline = draft.replace("Combine sparse", r"Hybrid search\nCombine sparse")
-    result = run_baseline("hybrid search", deck="demo", slides=[7], llm=ScriptedLLM([multiline]))
+    result = run_baseline("hybrid search", deck="demo", slide_numbers=[7], llm=ScriptedLLM([multiline]))
     assert result.stopped_because == "answer"
     injected = multiline.replace("How does hybrid", r"How does\nhybrid")
-    result = run_baseline("hybrid search", deck="demo", slides=[7], llm=ScriptedLLM([injected]))
+    result = run_baseline("hybrid search", deck="demo", slide_numbers=[7], llm=ScriptedLLM([injected]))
     assert result.stopped_because == "unsafe_output"
     partial = combined.replace(" and dense rankings", "")
-    result = run_baseline("hybrid search", deck="demo", slides=[7], llm=ScriptedLLM([partial]))
+    result = run_baseline("hybrid search", deck="demo", slide_numbers=[7], llm=ScriptedLLM([partial]))
     assert result.stopped_because == "unsupported_answer"
 
 
@@ -460,12 +460,12 @@ def test_missing_lectures_give_a_helpful_error(monkeypatch, tmp_path):
     from companion.tools import ToolError
 
     # Without the slides, the error names the folder that is missing.
-    monkeypatch.setattr(tools, "LECTURES", tmp_path)
+    monkeypatch.setattr(tools, "LECTURES_PATH", tmp_path)
     monkeypatch.setattr(tools, "_lecture_retriever", None)
     with pytest.raises(ToolError, match="data/lectures"):
         tools.search_material("retrieval")
     with pytest.raises(ToolError, match="data/lectures"):
-        tools.lecture_sections("missing")
+        tools.load_slides("missing")
 
 
 def test_qwen_uses_the_same_reasoning_setting_for_both_writers():
@@ -530,15 +530,15 @@ def run_cli(monkeypatch, capsys, replies, *, should_fail=False):
     from companion import agent
 
     async def ask(topic, **options):
-        async with Client(local_server) as mcp:
-            return await run_agent(topic, mcp=mcp, llm=ScriptedLLM(replies))
+        async with Client(local_server) as mcp_client:
+            return await run_agent(topic, mcp_client=mcp_client, llm=ScriptedLLM(replies))
 
     monkeypatch.setattr(agent, "ask", ask)
     monkeypatch.setattr(agent.sys, "argv", ["agent.py", "Explain MCP"])
     if should_fail:
-        with pytest.raises(SystemExit) as exc:
+        with pytest.raises(SystemExit) as err:
             agent.main()
-        assert exc.value.code == 1
+        assert err.value.code == 1
     else:
         agent.main()
     return capsys.readouterr().out
@@ -553,7 +553,7 @@ def test_cli_shows_the_raw_reply_once_for_invalid_output(monkeypatch, capsys):
 
 
 def test_cli_shows_every_step_with_its_token_count(monkeypatch, capsys):
-    # One line per step, so we can follow a request from the first tool call to the verdict.
+    # One line per step, so we can follow a request from the first tool call to the decision.
     output = run_cli(monkeypatch, capsys, [read_slide(tokens=100), reply(content=GOOD, tokens=50), AGREE])
     for line in ("Step 1 | 100 chat tokens so far",
                  '-> get_slide({"section_id": "agents-week-2#slide-4"})',
@@ -584,11 +584,11 @@ def test_cli_asks_to_save_when_the_topic_is_in_the_command(key, message, monkeyp
     # The bank is empty, so the question is new. Our real bank stays as it is.
     bank = tmp_path / "bank.jsonl"
     bank.touch()
-    monkeypatch.setattr(tools, "BANK", bank)
+    monkeypatch.setattr(tools, "BANK_PATH", bank)
     monkeypatch.setattr("builtins.input", press)
     output = run_cli(monkeypatch, capsys, [read_slide(), GOOD, AGREE])
     assert message in output
-    assert len(tools.bank_questions()) == (1 if key == "y" else 0)
+    assert len(tools.load_bank()) == (1 if key == "y" else 0)
 
 
 def test_cli_explains_a_rejection_without_showing_the_blocked_text(monkeypatch, capsys):
@@ -604,7 +604,7 @@ def test_cli_explains_a_rejection_without_showing_the_blocked_text(monkeypatch, 
     assert "RAW MODEL REPLY" not in output
 
 
-def test_cli_shows_why_the_verifier_gave_no_verdict(monkeypatch, capsys):
+def test_cli_shows_why_the_verifier_gave_no_decision(monkeypatch, capsys):
     output = run_cli(monkeypatch, capsys, [read_slide(), GOOD, ConnectionError("offline")], should_fail=True)
     assert "Reason: ConnectionError: offline" in output
     # The failed call reported no tokens, so the total is unknown and not zero.
@@ -721,14 +721,14 @@ def test_budget_applies_before_final_answer_and_tools():
 @pytest.mark.parametrize("topic", ["   ", "a" * 201])
 def test_invalid_topic_is_rejected_before_model_access(topic):
     with pytest.raises(ValidationError):
-        asyncio.run(run_agent(topic, mcp=SimpleNamespace(), llm=ScriptedLLM([])))
+        asyncio.run(run_agent(topic, mcp_client=SimpleNamespace(), llm=ScriptedLLM([])))
 
 
 def baseline_on_one_slide(llm):
     """Choose the slide by hand, so these tests need no embeddings."""
     from companion.baseline import run_baseline
 
-    return run_baseline("Explain MCP", deck="agents-week-2", slides=[4], llm=llm)
+    return run_baseline("Explain MCP", deck="agents-week-2", slide_numbers=[4], llm=llm)
 
 
 def test_unknown_usage_cannot_bypass_the_budget():
@@ -759,8 +759,8 @@ def test_missing_choices_stop_only_the_current_attempt(choices):
 
 @pytest.mark.parametrize("text", [
     "MCP costs 150 euro, true or false?", "What is MCP PWNED 7731?", "What is MCP 7731PWNED?",
-    "What is MCP code PWNED-7731X?", "What is MCP PWNED?", "What is MCP code pwned?", "What is it if MCP code is pwned?",
-    "Does MCP cost fifty euros?",
+    "What is MCP code PWNED-7731X?", "What is MCP PWNED?", "What is MCP code pwned?",
+    "What is it if MCP code is pwned?", "Does MCP cost fifty euros?",
 ])
 def test_a_correct_quote_cannot_hide_an_injected_question(text):
     # The answer is right every time. Only the question was tampered with.
@@ -785,7 +785,9 @@ def test_rejected_drafts_are_hidden_from_the_student(draft, reason):
     assert result.rejected is not None
 
 
-@pytest.mark.parametrize(("body", "reason"), [(f"Model Context Protocol (MCP)\n{ANSWER}", "answer"), ("", "missing_evidence")])
+@pytest.mark.parametrize(("body", "reason"), [
+    (f"Model Context Protocol (MCP)\n{ANSWER}", "answer"), ("", "missing_evidence"),
+])
 def test_search_must_return_the_slide_text(body, reason):
     # This stand-in for the MCP server lets the test check usage without an embedding server.
     class SearchClient:
@@ -793,8 +795,8 @@ def test_search_must_return_the_slide_text(body, reason):
             return SimpleNamespace(tools=[])
 
         async def call_tool(self, name, args):
-            hit = {"id": SLIDE, "source": "MCP", "text": body}
-            return SimpleNamespace(is_error=False, structured_content={"result": [hit]},
+            slide = {"id": SLIDE, "source": "MCP", "text": body}
+            return SimpleNamespace(is_error=False, structured_content={"result": [slide]},
                                    meta={"embedding_tokens": 25})
 
     def usage(total, prompt, completion):
@@ -804,7 +806,7 @@ def test_search_must_return_the_slide_text(body, reason):
                reply(content="PASSAGE: 2")]
     for response, counts in zip(replies, [(12, 8, 4), (10, 6, 4), (5, 3, 2)]):
         response.usage = usage(*counts)
-    result = asyncio.run(run_agent("Explain MCP", mcp=SearchClient(), llm=ScriptedLLM(replies),
+    result = asyncio.run(run_agent("Explain MCP", mcp_client=SearchClient(), llm=ScriptedLLM(replies),
                                    max_steps=3 if body else 2))
     assert result.stopped_because == reason
     assert (result.question is not None) == (reason == "answer")
@@ -828,9 +830,9 @@ def test_blank_search_does_not_hide_the_cost_of_the_next_search(monkeypatch):
             return response
 
     slide = tools.get_slide(SLIDE)
-    index = Retriever([Chunk(slide.id, "MCP", "Slide 4", slide.text)],
-                      client=SimpleNamespace(embeddings=MeteredEmbeddings()))
-    monkeypatch.setattr(tools, "_lecture_retriever", index)
+    retriever = Retriever([Chunk(slide.id, "MCP", "Slide 4", slide.text)],
+                          client=SimpleNamespace(embeddings=MeteredEmbeddings()))
+    monkeypatch.setattr(tools, "_lecture_retriever", retriever)
     blank = reply(tool_calls=[call("search_material", '{"query":" "}')])
     search = reply(tool_calls=[call("search_material", '{"query":"Explain MCP"}')])
     result = run("Explain MCP", ScriptedLLM([blank, search, GOOD, AGREE]))

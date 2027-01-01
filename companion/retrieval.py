@@ -16,7 +16,7 @@ from rank_bm25 import BM25Okapi
 
 from companion.llm import EMBED_MODEL, get_client
 
-LECTURES = Path(__file__).parent.parent / "data" / "lectures"
+LECTURES_PATH = Path(__file__).parent.parent / "data" / "lectures"
 
 
 @dataclass
@@ -32,16 +32,16 @@ def slug(text: str) -> str:
     return re.sub(r"[^a-z0-9]+", "-", text.lower()).strip("-")
 
 
-def load_chunks(folder: Path = LECTURES) -> list[Chunk]:
+def load_chunks(folder: Path = LECTURES_PATH) -> list[Chunk]:
     """Read every lecture file and make one chunk per "## Slide". Each chunk keeps the lecture
     title, because a slide that only says "Example" means little without it."""
     chunks = []
     # Keep a deterministic order so equal scores resolve consistently across runs.
     for path in sorted(folder.glob("*.md")):
-        md = path.read_text(encoding="utf-8")
-        title = md.splitlines()[0].lstrip("# ").strip()
-        for section in re.split(r"\n(?=## )", md)[1:]:
-            heading, _, body = section.partition("\n")
+        markdown = path.read_text(encoding="utf-8")
+        title = markdown.splitlines()[0].lstrip("# ").strip()
+        for slide in re.split(r"\n(?=## )", markdown)[1:]:
+            heading, _, body = slide.partition("\n")
             heading = heading.lstrip("# ").strip()
             chunks.append(Chunk(f"{path.stem}#{slug(heading)}", title, heading, body.strip()))
     return chunks
@@ -79,8 +79,8 @@ class Retriever:
         self.embedding_tokens: int | None = 0
         self.cache_path = cache_path
         # Index each slide with its lecture title, so a short slide keeps its subject.
-        self.texts = [f"{c.doc} - {c.heading}\n{c.text}" for c in chunks]
-        self.bm25 = BM25Okapi([tokenize(t) for t in self.texts])
+        self.texts = [f"{chunk.doc} - {chunk.heading}\n{chunk.text}" for chunk in chunks]
+        self.bm25 = BM25Okapi([tokenize(text) for text in self.texts])
         self.abbreviations = abbreviations(chunks)
         self.vectors = self._normalise(self._embed(self.texts, cache=True))
 
@@ -89,8 +89,8 @@ class Retriever:
         # Cache only document vectors. The model name and text invalidate stale entries.
         use_cache = cache and self.cache_path is not None
         store = json.loads(self.cache_path.read_text()) if use_cache and self.cache_path.exists() else {}
-        key = lambda t: hashlib.sha1(f"{EMBED_MODEL}|{t}".encode()).hexdigest()
-        missing = [t for t in texts if key(t) not in store]
+        key = lambda text: hashlib.sha1(f"{EMBED_MODEL}|{text}".encode()).hexdigest()
+        missing = [text for text in texts if key(text) not in store]
         # A full course can contain hundreds of slides. Bound each request so
         # the local embedding server can finish before the client timeout.
         for start in range(0, len(missing), 32):
@@ -105,47 +105,48 @@ class Retriever:
                 self.embedding_tokens = None
             else:
                 self.embedding_tokens += count
-            for t, d in zip(batch, response.data):
-                store[key(t)] = d.embedding
+            for text, entry in zip(batch, response.data):
+                store[key(text)] = entry.embedding
         # Write only a complete index so an interrupted build cannot leave a partial cache.
         if missing and use_cache:
             self.cache_path.write_text(json.dumps(store))
-        return np.array([store[key(t)] for t in texts], dtype=float)
+        return np.array([store[key(text)] for text in texts], dtype=float)
 
     @staticmethod
-    def _normalise(m: np.ndarray) -> np.ndarray:
+    def _normalise(vectors: np.ndarray) -> np.ndarray:
         """Scale vectors for cosine ranking and avoid dividing by zero."""
-        return m / np.clip(np.linalg.norm(m, axis=1, keepdims=True), 1e-9, None)
+        return vectors / np.clip(np.linalg.norm(vectors, axis=1, keepdims=True), 1e-9, None)
 
     def dense(self, query: str, k: int = 5) -> list[int]:
         """Rank by vector similarity to find paraphrases of the query."""
-        q = self._normalise(self._embed([query]))[0]
-        return list(np.argsort(-(self.vectors @ q))[:k])
+        query_vector = self._normalise(self._embed([query]))[0]
+        return list(np.argsort(-(self.vectors @ query_vector))[:k])
 
     # ---- sparse --------------------------------------------------------------------------
     def sparse(self, query: str, k: int = 5) -> list[int]:
         """Rank by BM25 so exact terms and rare identifiers can influence the result."""
         words = tokenize(query)
-        scores = self.bm25.get_scores([w for w in words if w not in QUESTION_WORDS] or words)
+        scores = self.bm25.get_scores([word for word in words if word not in QUESTION_WORDS] or words)
         return list(np.argsort(-scores)[:k])
 
     # ---- hybrid: reciprocal rank fusion ---------------------------------------------------
     def hybrid(self, query: str, k: int = 5, depth: int = 20, rrf_k: int = 60) -> list[int]:
         """score(chunk) = sum over rankings of 1 / (rrf_k + rank). Ranks are fused, not scores,
         so BM25 scores and cosine similarities never need to be on the same scale."""
-        # Count ranks from one so the highest hit receives the largest contribution.
+        # Count ranks from one so the best slide receives the largest contribution.
         fused: dict[int, float] = {}
         for ranking in (self.dense(query, depth), self.sparse(query, depth)):
-            for rank, idx in enumerate(ranking, start=1):
-                fused[idx] = fused.get(idx, 0.0) + 1.0 / (rrf_k + rank)
+            for rank, position in enumerate(ranking, start=1):
+                fused[position] = fused.get(position, 0.0) + 1.0 / (rrf_k + rank)
         return sorted(fused, key=fused.get, reverse=True)[:k]
 
     def search(self, query: str, k: int = 4, mode: str = "hybrid") -> list[dict]:
-        """Return source text and stable IDs so the writer can quote and cite each hit."""
+        """Return source text and stable IDs so the writer can quote and cite each slide."""
         # A bare abbreviation gives the ranking little to work with. Use the slides' own full term.
-        subject = [w for w in tokenize(query) if w not in QUESTION_WORDS]
+        subject = [word for word in tokenize(query) if word not in QUESTION_WORDS]
         if len(subject) == 1:
             query = self.abbreviations.get(subject[0], query)
-        idx = getattr(self, mode)(query, k)
-        return [{"id": self.chunks[i].id, "source": f"{self.chunks[i].doc} > {self.chunks[i].heading}",
-                 "text": self.chunks[i].text} for i in idx]
+        positions = getattr(self, mode)(query, k)
+        return [{"id": self.chunks[position].id,
+                 "source": f"{self.chunks[position].doc} > {self.chunks[position].heading}",
+                 "text": self.chunks[position].text} for position in positions]

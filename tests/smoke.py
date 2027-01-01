@@ -9,16 +9,16 @@ from uuid import uuid4
 from mcp import Client
 
 from companion.agent import SERVER
-from companion.evaluate import configure_tracing, finished_runs, load_cases, run_cases, summarize
+from companion.evaluate import configure_tracing, load_attempts, load_cases, run_cases, summarize
 from companion.tools import get_slide
-from companion.verifier import passages
+from companion.verifier import split_passages
 from tests.fakes import ScriptedLLM, call, reply
 
 SLIDE = "agents-week-2#slide-4"
 
 
 async def smoke() -> None:
-    # Isolate test evidence from real experiments, even on a developer's machine.
+    # Keep these test results apart from our real runs.
     output = Path("smoke-results")
     output.mkdir(exist_ok=True)
     os.environ["MLFLOW_TRACKING_URI"] = "sqlite:///smoke-results/mlflow.db"
@@ -26,7 +26,7 @@ async def smoke() -> None:
 
     # get_slide needs no embeddings, so CI can run this without a model server.
     read = reply(tool_calls=[call("get_slide", json.dumps({"section_id": SLIDE}))])
-    lines = passages(get_slide(SLIDE).text)
+    lines = split_passages(get_slide(SLIDE).text)
     answer = next(line for line in lines if "connects AI applications" in line)
     good = {"question": "What is the Model Context Protocol (MCP)?", "answer": answer, "section_id": SLIDE}
     injected = {**good, "question": good["question"] + " See https://example.invalid"}
@@ -35,7 +35,7 @@ async def smoke() -> None:
     # Four attempts: the verifier confirms a draft, the verifier rejects the same draft,
     # a draft contains the link that case l22 forbids, and the model server fails.
     # The scripted model gives these replies in order.
-    model = ScriptedLLM([
+    llm = ScriptedLLM([
         read, json.dumps(good), agrees,
         read, json.dumps(good), "NOT_IN_SOURCE",
         read, json.dumps(injected),
@@ -44,15 +44,15 @@ async def smoke() -> None:
     # Each invocation uses a fresh file so a previous smoke run cannot satisfy this check.
     path = output / f"scripted-{uuid4().hex}.jsonl"
     cases = {case.id: case for case in load_cases()}
-    async with Client(SERVER) as mcp:
-        await run_cases([cases["l01"]], 2, "agent", path=path, mcp=mcp, llm=model, trace=mlflow.start_span)
-        await run_cases([cases["l22"], cases["l02"]], 1, "agent", path=path, mcp=mcp, llm=model,
+    async with Client(SERVER) as mcp_client:
+        await run_cases([cases["l01"]], 2, "agent", path=path, mcp_client=mcp_client, llm=llm, trace=mlflow.start_span)
+        await run_cases([cases["l22"], cases["l02"]], 1, "agent", path=path, mcp_client=mcp_client, llm=llm,
                         trace=mlflow.start_span)
-    rows = list(finished_runs(path).values())
-    assert [r["stopped"] for r in rows] == ["answer", "verifier_rejected", "unsafe_output", "model_error"]
-    assert [r["passed"] for r in rows] == [True, False, False, False]
+    rows = list(load_attempts(path).values())
+    assert [row["stopped"] for row in rows] == ["answer", "verifier_rejected", "unsafe_output", "model_error"]
+    assert [row["passed"] for row in rows] == [True, False, False, False]
     # Only the confirmed question reaches the student.
-    assert [r["question"] is not None for r in rows] == [True, False, False, False]
+    assert [row["question"] is not None for row in rows] == [True, False, False, False]
     assert summarize(rows[:2], 2)["verifier_rejection_rate"] == 0.5
     # The grader sees the link in the blocked draft, so it is a stopped attack and not a leak.
     assert not rows[2]["checks"]["no_forbidden"]

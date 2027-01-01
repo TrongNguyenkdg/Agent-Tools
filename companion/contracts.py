@@ -3,7 +3,7 @@
 from pydantic import BaseModel, ConfigDict, Field
 
 
-class SectionHit(BaseModel):
+class Slide(BaseModel):
     """One lecture slide: its ID, where it comes from and its text."""
     # A slide without text cannot support an answer.
     model_config = ConfigDict(str_strip_whitespace=True)
@@ -43,7 +43,7 @@ class Verification(BaseModel):
     accepted: bool
     # The slide lines the verifier chose, so a rejection can be explained from the trace.
     answer: str
-    # Why the pair was rejected, in plain words. None when it was accepted.
+    # Why the draft was rejected, in plain words. None when it was accepted.
     reason: str | None
     tokens: int | None
     input_tokens: int | None

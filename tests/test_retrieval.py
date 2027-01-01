@@ -9,7 +9,7 @@ def make_retriever():
 
 def test_one_chunk_per_slide_with_the_lecture_title():
     # Keep the lecture title with every slide so a short slide retains its subject.
-    chunks = {c.id: c for c in load_chunks()}
+    chunks = {chunk.id: chunk for chunk in load_chunks()}
     slide = chunks["agents-week-2#slide-4"]
     assert slide.heading == "Slide 4"
     assert slide.doc == chunks["agents-week-2#slide-26"].doc != chunks["mlops#slide-64"].doc
@@ -23,14 +23,14 @@ def test_sparse_finds_the_slide_with_the_exact_terms():
 
 def test_hybrid_returns_k_results_with_sources():
     # Check count and provenance because the writer needs both to cite a result.
-    hits = make_retriever().search("cold start problem", k=3)
-    assert len(hits) == 3
-    assert all(" > " in h["source"] for h in hits)
+    slides = make_retriever().search("cold start problem", k=3)
+    assert len(slides) == 3
+    assert all(" > " in slide["source"] for slide in slides)
 
 
 def test_hybrid_finds_the_slide_for_a_natural_question():
     # A full question should still retrieve the slide behind it.
-    ids = [h["id"] for h in make_retriever().search("what does reciprocal rank fusion combine", k=6)]
+    ids = [slide["id"] for slide in make_retriever().search("what does reciprocal rank fusion combine", k=6)]
     assert "agents-week-2#slide-26" in ids
 
 
@@ -69,11 +69,11 @@ def test_large_lecture_index_uses_bounded_requests():
             response.usage = SimpleNamespace(total_tokens=len(input))
             return response
 
-    slides = [Chunk(f"demo#slide-{n}", "Demo", f"Slide {n}", "Hybrid search") for n in range(1, 35)]
-    index = Retriever(slides, client=SimpleNamespace(embeddings=MeteredEmbeddings()))
+    chunks = [Chunk(f"demo#slide-{number}", "Demo", f"Slide {number}", "Hybrid search") for number in range(1, 35)]
+    retriever = Retriever(chunks, client=SimpleNamespace(embeddings=MeteredEmbeddings()))
     assert batches == [32, 2]
-    assert index.embedding_tokens == len(slides)
-    assert len(index.vectors) == len(slides)
+    assert retriever.embedding_tokens == len(chunks)
+    assert len(retriever.vectors) == len(chunks)
 
 
 def test_slides_supply_the_full_term_for_a_bare_abbreviation():
@@ -90,7 +90,7 @@ def test_question_words_do_not_decide_the_keyword_ranking():
 
     chunks = [Chunk("d#1", "D", "S", "What does the lecture cover and what does it skip?"),
               Chunk("d#2", "D", "S", "Drift changes the input."), Chunk("d#3", "D", "S", "Other text.")]
-    index = Retriever(chunks, client=FakeClient())
-    assert index.sparse("What does drift do?", 1) == [1]
+    retriever = Retriever(chunks, client=FakeClient())
+    assert retriever.sparse("What does drift do?", 1) == [1]
     # A query made only of such words still searches instead of returning nothing useful.
-    assert index.sparse("what does", 1) == [0]
+    assert retriever.sparse("what does", 1) == [0]

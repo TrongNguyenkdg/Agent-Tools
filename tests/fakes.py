@@ -30,10 +30,10 @@ class ScriptedCompletions:
         self.calls.append({"messages": messages, "tools": tools})
         if not self.replies:
             raise AssertionError("the model was called more often than the test scripted")
-        item = self.replies.pop(0)
-        if isinstance(item, Exception):
-            raise item
-        return reply(content=item) if isinstance(item, str) else item
+        next_reply = self.replies.pop(0)
+        if isinstance(next_reply, Exception):
+            raise next_reply
+        return reply(content=next_reply) if isinstance(next_reply, str) else next_reply
 
 
 class ScriptedLLM:
@@ -53,10 +53,10 @@ class FakeEmbeddings:
         # Use a stable hash so the same words map to the same vector dimensions in CI.
         rows = []
         for text in input:
-            vec = np.zeros(self.DIM)
+            vector = np.zeros(self.DIM)
             for word in text.lower().split():
-                vec[zlib.crc32(word.encode()) % self.DIM] += 1
-            rows.append(SimpleNamespace(embedding=vec.tolist()))
+                vector[zlib.crc32(word.encode()) % self.DIM] += 1
+            rows.append(SimpleNamespace(embedding=vector.tolist()))
         return SimpleNamespace(data=rows)
 
 

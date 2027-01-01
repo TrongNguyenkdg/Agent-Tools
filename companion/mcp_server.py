@@ -14,7 +14,7 @@ from mcp.server.mcpserver.exceptions import ToolError as MCPToolError
 from mcp.types import CallToolResult, TextContent
 
 from companion import tools
-from companion.contracts import SectionHit
+from companion.contracts import Slide
 from companion.tools import ToolError
 
 mcp = MCPServer(
@@ -26,22 +26,22 @@ mcp = MCPServer(
 )
 
 
-def expose(fn):
+def expose(function):
     """Register a tool. A ToolError becomes an MCP tool error, so the model sees the message."""
 
-    @wraps(fn)
+    @wraps(function)
     def wrapper(*args, **kwargs):
         try:
-            return fn(*args, **kwargs)
+            return function(*args, **kwargs)
         except ToolError as err:
             raise MCPToolError(str(err)) from err
 
     return mcp.tool()(wrapper)
 
 
-def search_result(hits: list[SectionHit], tokens: int | None) -> CallToolResult:
+def search_result(slides: list[Slide], tokens: int | None) -> CallToolResult:
     """Pack the slides for the model and put the token count where only our code reads it."""
-    payload = {"result": [hit.model_dump() for hit in hits]}
+    payload = {"result": [slide.model_dump() for slide in slides]}
     return CallToolResult(
         content=[TextContent(type="text", text=json.dumps(payload, ensure_ascii=False))],
         structured_content=payload,
@@ -53,12 +53,12 @@ def search_result(hits: list[SectionHit], tokens: int | None) -> CallToolResult:
 def search_material(query: str, k: int = tools.SLIDES_PER_SEARCH) -> CallToolResult:
     """Find DAI6 lecture slides by topic. Each result includes a slide ID and its text."""
     try:
-        hits = tools.search_material(query, k)
-    except ToolError as exc:
-        # Input and missing-corpus errors occur before the first embedding call.
-        return CallToolResult(content=[TextContent(type="text", text=str(exc))],
+        slides = tools.search_material(query, k)
+    except ToolError as err:
+        # An empty query or a missing lecture folder fails before the first embedding call.
+        return CallToolResult(content=[TextContent(type="text", text=str(err))],
                               is_error=True, meta={"embedding_tokens": 0})
-    return search_result(hits, tools.lecture_retriever().embedding_tokens)
+    return search_result(slides, tools.lecture_retriever().embedding_tokens)
 
 
 # These two tools need no token count, so the wrapper above is enough.

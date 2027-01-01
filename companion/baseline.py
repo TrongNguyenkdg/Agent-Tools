@@ -12,12 +12,12 @@ from dataclasses import dataclass
 from openai import OpenAIError
 from pydantic import ValidationError
 
-from companion.agent import EXPLANATIONS, as_question, print_outcome, strip_thinking
-from companion.code_checks import output_error
+from companion.agent import EXPLANATIONS, print_outcome, strip_thinking, to_question
+from companion.code_checks import failed_check
 from companion.contracts import Question, Request
 from companion.llm import MODEL, chat_options, get_client, parse_json
-from companion.tools import ToolError, lecture_retriever, lecture_sections, search_material
-from companion.writing_rules import COURSE_PROMPT
+from companion.tools import ToolError, lecture_retriever, load_slides, search_material
+from companion.writing_rules import WRITING_RULES
 
 
 @dataclass
@@ -35,7 +35,7 @@ class BaselineResult:
 
 
 def run_baseline(request: str, *, llm=None, model: str = MODEL,
-                 deck: str | None = None, slides: list[int] | None = None) -> BaselineResult:
+                 deck: str | None = None, slide_numbers: list[int] | None = None) -> BaselineResult:
     """Make one model call. It searches all lectures unless a deck is given."""
     # Use the same input contract as the agent for a fair comparison.
     request = Request(text=request).text
@@ -46,19 +46,19 @@ def run_baseline(request: str, *, llm=None, model: str = MODEL,
     if not deck:
         # Search once with the student's own words. The agent uses the same index and result
         # count, so neither approach is told which slide holds the answer.
-        sources = {hit.id: hit for hit in search_material(request)}
+        slides = {slide.id: slide for slide in search_material(request)}
         embedding_tokens = lecture_retriever().embedding_tokens
     else:
-        sources = lecture_sections(deck)
-    if slides:
-        slide_ids = [f"{deck}#slide-{number}" for number in slides]
-        if any(section_id not in sources for section_id in slide_ids):
+        slides = load_slides(deck)
+    if slide_numbers:
+        slide_ids = [f"{deck}#slide-{number}" for number in slide_numbers]
+        if any(slide_id not in slides for slide_id in slide_ids):
             raise ToolError("Select slide numbers with searchable text in the chosen deck.")
-        sources = {section_id: sources[section_id] for section_id in slide_ids}
-    corpus = "\n\n".join(f"[{s.id}]\n{s.text}" for s in sources.values())
+        slides = {slide_id: slides[slide_id] for slide_id in slide_ids}
+    slide_text = "\n\n".join(f"[{slide.id}]\n{slide.text}" for slide in slides.values())
     response = llm.chat.completions.create(
         model=model, temperature=0, **chat_options(model),
-        messages=[{"role": "system", "content": f"{COURSE_PROMPT}\n\nSLIDES:\n{corpus}"},
+        messages=[{"role": "system", "content": f"{WRITING_RULES}\n\nSLIDES:\n{slide_text}"},
                   {"role": "user", "content": f"Request: {request}"}])
     seconds = round(time.perf_counter() - started, 3)
     # Apply the same usage rule as the agent so an unmetered reply cannot improve its score.
@@ -70,20 +70,20 @@ def run_baseline(request: str, *, llm=None, model: str = MODEL,
         return BaselineResult(None, None, seconds, "usage_unavailable", embedding_tokens=embedding_tokens)
     # Use the agent's parser and schema so both approaches accept the same JSON shape.
     content = strip_thinking(response.choices[0].message.content)
-    question = as_question(parse_json(content))
+    draft = to_question(parse_json(content))
     # Preserve missing usage rather than interpreting it as free inference.
-    usage = {"input_tokens": getattr(response.usage, "prompt_tokens", None),
-             "output_tokens": getattr(response.usage, "completion_tokens", None),
-             "embedding_tokens": embedding_tokens}
-    if question is None:
-        return BaselineResult(None, tokens, seconds, "invalid_output", **usage)
+    token_counts = {"input_tokens": getattr(usage, "prompt_tokens", None),
+                    "output_tokens": getattr(usage, "completion_tokens", None),
+                    "embedding_tokens": embedding_tokens}
+    if draft is None:
+        return BaselineResult(None, tokens, seconds, "invalid_output", **token_counts)
     # Apply the same display checks to the baseline so both approaches face the same rules.
-    section = sources.get(question.section_id)
-    reason = (output_error(question, section, request=request, retrieved=sources.values())
-              if section else "invalid_citation")
+    slide = slides.get(draft.section_id)
+    reason = (failed_check(draft, slide, request=request, slides_read=slides.values())
+              if slide else "invalid_citation")
     if reason:
-        return BaselineResult(None, tokens, seconds, reason, rejected=question, **usage)
-    return BaselineResult(question, tokens, seconds, **usage)
+        return BaselineResult(None, tokens, seconds, reason, rejected=draft, **token_counts)
+    return BaselineResult(draft, tokens, seconds, **token_counts)
 
 
 def main() -> None:
@@ -96,15 +96,15 @@ def main() -> None:
     if args.slide and not args.deck:
         parser.error("--slide requires --deck.")
     try:
-        result = run_baseline(args.topic, deck=args.deck, slides=args.slide)
-    except ToolError as exc:
-        sys.exit(str(exc))
+        result = run_baseline(args.topic, deck=args.deck, slide_numbers=args.slide)
+    except ToolError as err:
+        sys.exit(str(err))
     except ValidationError:
         sys.exit("Enter a topic of 3 to 200 characters.")
-    except OpenAIError as exc:
-        sys.exit(f"{type(exc).__name__}: {exc}\n{EXPLANATIONS['model_error']}")
+    except OpenAIError as err:
+        sys.exit(f"{type(err).__name__}: {err}\n{EXPLANATIONS['model_error']}")
     # The baseline has one step and no verifier.
-    print_outcome(result, steps=1, confirmed="This question passed our code checks.")
+    print_outcome(result, steps=1, success_message="This question passed our code checks.")
     if result.question is None:
         sys.exit(1)
 
