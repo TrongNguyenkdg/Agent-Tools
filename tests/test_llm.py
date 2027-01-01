@@ -1,4 +1,4 @@
-from companion.generator import parse_json
+from companion.llm import parse_json
 
 
 def test_parse_json_takes_the_object_out_of_prose():

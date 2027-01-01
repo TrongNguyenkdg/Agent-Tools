@@ -1,7 +1,4 @@
-"""The writing rules and the JSON parser shared by the agent and the baseline."""
-
-import json
-import re
+"""The writing rules for a practice question, shared by the agent and the baseline."""
 
 # Both writers need the same rules for slides, which often use bullets instead of sentences.
 COURSE_PROMPT = """Write one DAI6 practice question about the requested topic.
@@ -13,15 +10,3 @@ For example, if the slide says "Term" on one line and "A short definition." on t
 the answer is "A short definition.", never "Term is a short definition."
 Then ask a focused question that this quote answers directly. Avoid questions about URLs or slide numbers.
 Return only JSON with the keys answer, question and section_id. Use the exact slide ID."""
-
-
-def parse_json(text: str | None) -> dict | None:
-    """Models often wrap JSON in prose. Take the first {...} block, or give up."""
-    match = re.search(r"\{.*\}", text or "", re.DOTALL)
-    if not match:
-        return None
-    try:
-        data = json.loads(match.group(0))
-    except json.JSONDecodeError:
-        return None
-    return data if isinstance(data, dict) else None

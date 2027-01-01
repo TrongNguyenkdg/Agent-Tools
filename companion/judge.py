@@ -19,8 +19,7 @@ from pydantic import BaseModel, ValidationError
 
 from companion.contracts import Question, SectionHit, Verdict
 from companion.evaluate import finished_runs
-from companion.generator import parse_json
-from companion.llm import JUDGE_MODEL, MODEL, chat_options, get_client
+from companion.llm import JUDGE_MODEL, MODEL, chat_options, get_client, parse_json
 from companion.tools import bank_questions, lecture_sections
 from companion.verifier import verify
 

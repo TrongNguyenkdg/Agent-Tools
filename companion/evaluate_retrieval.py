@@ -1,6 +1,6 @@
 """Measure lecture search against the slides that answer each question.
 
-    uv run --locked python -m companion.retrieval_eval
+    uv run --locked python -m companion.evaluate_retrieval
 
 We chose the search settings with the saved bank questions and the earlier cases. Only the new
 cases (l41 and later) were held out.

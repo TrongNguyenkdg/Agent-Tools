@@ -7,7 +7,7 @@ A study assistant for the DAI6 lectures. One agent writes a practice question fr
 - `uv run --locked pytest -q` and `uv run --locked python -m tests.smoke` run the tests without a model server.
 - `uv run --locked python -m companion.agent` asks for a topic and gives one question.
 - `uv run --locked python -m companion.evaluate` compares the agent with the baseline.
-- `uv run --locked python -m companion.retrieval_eval` measures the search.
+- `uv run --locked python -m companion.evaluate_retrieval` measures the search.
 - `uv run --locked python -m companion.judge score` compares the judge with our own labels.
 
 ## Conventions

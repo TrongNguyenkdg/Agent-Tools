@@ -198,7 +198,7 @@ def test_the_right_slide_can_still_give_the_wrong_answer():
 
 
 def test_related_words_count_as_the_same_topic():
-    from companion.evidence import relevant_question
+    from companion.code_checks import relevant_question
 
     # The slide writes "MCP" or "agents". A student may use the full name or the singular.
     slide = lecture_sections()[SLIDE]

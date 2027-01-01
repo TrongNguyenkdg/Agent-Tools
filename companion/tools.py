@@ -7,8 +7,8 @@ Mistakes the model can fix raise ToolError with a helpful message.
 
 from pydantic import ValidationError
 
+from companion.code_checks import output_error, topic_words
 from companion.contracts import Question, SectionHit
-from companion.evidence import output_error, topic_words
 from companion.retrieval import LECTURES, Retriever, load_chunks
 
 BANK = LECTURES.parent / "question_bank.jsonl"

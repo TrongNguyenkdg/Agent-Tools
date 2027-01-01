@@ -42,16 +42,18 @@ Both agents use Qwen3 8B. Together they get six model calls and 20,000 chat toke
 | Code | What it does |
 |---|---|
 | [agent.py](companion/agent.py) | Writer agent, limits and command line |
-| [generator.py](companion/generator.py) | Writing rules for the model, shared with the baseline |
+| [writing_rules.py](companion/writing_rules.py) | Writing rules for the model, shared with the baseline |
 | [verifier.py](companion/verifier.py) | Verifier agent |
-| [evidence.py](companion/evidence.py) | Code checks |
+| [code_checks.py](companion/code_checks.py) | Checks of the slide, quote, topic and safety |
 | [mcp_server.py](companion/mcp_server.py), [tools.py](companion/tools.py) | Our MCP server with three tools: search the slides, read a slide, search the bank |
 | [retrieval.py](companion/retrieval.py) | Search by matching words (BM25) and by meaning (embeddings) |
 | [contracts.py](companion/contracts.py) | Pydantic types for tool results and hand-offs |
 | [baseline.py](companion/baseline.py) | The single prompt we compare with |
 | [evaluate.py](companion/evaluate.py) | Evaluation with code graders and MLflow traces |
+| [evaluate_retrieval.py](companion/evaluate_retrieval.py) | Evaluation of the search |
+| [verify_baseline.py](companion/verify_baseline.py) | Evaluation of the baseline with our verifier |
 | [judge.py](companion/judge.py) | LLM judge, compared with our own labels |
-| [llm.py](companion/llm.py) | Model settings |
+| [llm.py](companion/llm.py) | Model settings and JSON replies |
 
 ## Slides and questions
 
@@ -97,7 +99,7 @@ uv run --locked python -m companion.evaluate
 uv run --locked python -m companion.evaluate --regrade --rows docs/runs/final_run_rows.jsonl
 # Baseline plus verifier, search, and judge against our labels
 uv run --locked python -m companion.verify_baseline docs/runs/final_run_rows.jsonl
-uv run --locked python -m companion.retrieval_eval
+uv run --locked python -m companion.evaluate_retrieval
 uv run --locked python -m companion.judge score
 # Open the traces
 uv run --locked mlflow ui --backend-store-uri sqlite:///mlflow.db
@@ -120,8 +122,8 @@ docker run --rm -v "./data:/app/data:ro" -v "./.lecture-embeddings.json:/app/.le
 ## More
 
 - [Report](agent-tools-report.docx)
-- [Requirements and demo](docs/PROCEDURE.md)
+- [Requirements and demo](docs/REQUIREMENTS.md)
 - [Failure analysis](docs/FAILURE_ANALYSIS.md)
 - [Threat model](docs/THREAT_MODEL.md)
-- [Diagrams](docs/GRAPHS.md)
+- [Diagrams](docs/DIAGRAMS.md)
 - [Sources and reused code](docs/SOURCES.md)

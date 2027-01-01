@@ -1,7 +1,9 @@
-"""One place to configure the models. Every provider speaks the OpenAI-compatible API,
-so switching provider means changing .env, never the code."""
+"""One place for the model settings and for reading a model's JSON reply. Every provider speaks
+the OpenAI-compatible API, so switching provider means changing .env, never the code."""
 
+import json
 import os
+import re
 
 from dotenv import load_dotenv
 from openai import OpenAI
@@ -29,3 +31,15 @@ def chat_options(model: str) -> dict:
 def get_client() -> OpenAI:
     """Use the configured endpoint and a timeout to bound each model request."""
     return OpenAI(base_url=BASE_URL, api_key=API_KEY, timeout=120)
+
+
+def parse_json(text: str | None) -> dict | None:
+    """Models often wrap JSON in prose. Take the first {...} block, or give up."""
+    match = re.search(r"\{.*\}", text or "", re.DOTALL)
+    if not match:
+        return None
+    try:
+        data = json.loads(match.group(0))
+    except json.JSONDecodeError:
+        return None
+    return data if isinstance(data, dict) else None

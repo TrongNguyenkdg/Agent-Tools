@@ -18,12 +18,12 @@ from mcp import Client, StdioServerParameters
 from pydantic import TypeAdapter, ValidationError
 
 from companion import tools
+from companion.code_checks import output_error
 from companion.contracts import Question, Request, SectionHit
-from companion.evidence import output_error
-from companion.generator import COURSE_PROMPT, parse_json
-from companion.llm import API_KEY, BASE_URL, EMBED_MODEL, MODEL, chat_options, get_client
+from companion.llm import API_KEY, BASE_URL, EMBED_MODEL, MODEL, chat_options, get_client, parse_json
 from companion.tools import ToolError
 from companion.verifier import numbered_passages, selected_passage, verify
+from companion.writing_rules import COURSE_PROMPT
 
 # Run the local server from the project root so Python can import the companion package.
 ROOT = Path(__file__).parent.parent
@@ -37,7 +37,7 @@ SERVER = StdioServerParameters(
 )
 
 # The student's own words find the right slide more often than a shorter query. "agent" missed the
-# slide that answers "What is an agent?". The writing rules come from generator.py.
+# slide that answers "What is an agent?". The writing rules come from writing_rules.py.
 SYSTEM = ("Your first action must be a call to search_material. Copy the student's request word for word "
           "as the query. If no slide answers the request, search again with other words. "
           f"Use get_slide for a known ID.\n{COURSE_PROMPT}")

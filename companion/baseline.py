@@ -13,11 +13,11 @@ from openai import OpenAIError
 from pydantic import ValidationError
 
 from companion.agent import EXPLANATIONS, as_question, print_outcome, strip_thinking
+from companion.code_checks import output_error
 from companion.contracts import Question, Request
-from companion.evidence import output_error
-from companion.generator import COURSE_PROMPT, parse_json
-from companion.llm import MODEL, chat_options, get_client
+from companion.llm import MODEL, chat_options, get_client, parse_json
 from companion.tools import ToolError, lecture_retriever, lecture_sections, search_material
+from companion.writing_rules import COURSE_PROMPT
 
 
 @dataclass

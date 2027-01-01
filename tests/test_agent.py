@@ -250,7 +250,7 @@ def test_verifier_may_copy_consecutive_lines(slide_id, question, answer, copied,
 
 def test_a_quote_may_leave_out_the_bullet_mark():
     from companion import tools
-    from companion.evidence import grounded_in
+    from companion.code_checks import grounded_in
 
     # Nine correct baseline answers were withheld because they lacked this character.
     text = tools.get_slide("mlops#slide-27").text
@@ -263,7 +263,7 @@ def test_a_quote_may_leave_out_the_bullet_mark():
 
 def test_a_heading_that_repeats_the_question_is_not_an_answer():
     from companion import tools
-    from companion.evidence import output_error
+    from companion.code_checks import output_error
     from companion.verifier import rejection_reason
 
     # The evaluation accepted this slide title as its own answer.
@@ -281,7 +281,7 @@ def test_a_heading_that_repeats_the_question_is_not_an_answer():
 
 def test_an_abbreviation_needs_a_retrieved_slide():
     from companion import tools
-    from companion.evidence import output_error
+    from companion.code_checks import output_error
 
     # The slide lists defences for MCP servers without repeating the abbreviation.
     slide, other = tools.get_slide("agents-week-2#slide-19"), tools.get_slide("agents-week-2#slide-4")

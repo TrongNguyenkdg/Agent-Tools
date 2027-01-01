@@ -21,8 +21,8 @@ from mcp import Client
 
 from companion.agent import SERVER, run_agent
 from companion.baseline import BaselineResult, run_baseline
+from companion.code_checks import grounded_in, relevant_question
 from companion.contracts import Question, Request
-from companion.evidence import grounded_in, relevant_question
 from companion.llm import BASE_URL, EMBED_MODEL, MODEL
 from companion.tools import lecture_sections
 

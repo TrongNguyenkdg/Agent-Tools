@@ -53,7 +53,7 @@ def tokenize(text: str) -> list[str]:
 
 
 # These words shape a question without naming its subject. BM25 would otherwise reward
-# slides that happen to repeat "what" or "does". Measured in companion/retrieval_eval.py.
+# slides that happen to repeat "what" or "does". Measured in companion/evaluate_retrieval.py.
 QUESTION_WORDS = set("a an and are as at be by can define describe did do does explain for from how in is it "
                      "my of on or that the to what when where which who why with you your".split())
 
