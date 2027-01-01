@@ -72,7 +72,8 @@ def test_invalid_json_arguments_do_not_crash_the_agent():
 
 
 def test_a_final_answer_that_is_not_json_is_reported():
-    llm = ScriptedLLM(["I think it is free of charge"])
+    llm = ScriptedLLM([reply(tool_calls=[call("search_regulations", '{"query": "retake fee"}')]),
+                       "I think it is free of charge"])
     result = run("retake fee", llm)
 
     assert result.question is None
@@ -97,7 +98,8 @@ def test_token_budget_stops_the_agent():
 
 def test_thinking_is_removed_before_parsing():
     assert strip_thinking("<think>hmm</think>" + GOOD) == GOOD
-    llm = ScriptedLLM(["<think>let me reason</think>" + GOOD])
+    llm = ScriptedLLM([reply(tool_calls=[call("search_regulations", '{"query": "retake fee"}')]),
+                       "<think>let me reason</think>" + GOOD])
     assert run("retake fee", llm).stopped_because == "answer"
 
 
@@ -108,3 +110,12 @@ def test_a_model_server_failure_is_recorded_not_raised():
     assert result.stopped_because == "model_error"
     assert result.question is None
     assert "model server is down" in result.trajectory[0]["preview"]
+
+
+def test_an_answer_without_any_search_is_sent_back_to_search():
+    llm = ScriptedLLM([GOOD, reply(tool_calls=[call("search_regulations", '{"query": "retake fee"}')]),
+                       reply(content=GOOD)])
+    result = run("retake fee", llm)
+
+    assert result.stopped_because == "answer"
+    assert result.trajectory[0]["preview"] == "no search yet, asked to search"
