@@ -1,8 +1,9 @@
 """The companion's knowledge as an MCP server. Any MCP host can use it; our agent reaches it
 through the MCP client in companion/agent.py.
 
-Run: uv run mcp dev companion/mcp_server.py   (MCP Inspector)
-     uv run python -m companion.mcp_server    (stdio, started by the agent)
+The MCP Inspector shows the tools in a browser (it needs Node.js):
+
+    npx @modelcontextprotocol/inspector uv run --locked python -m companion.mcp_server
 """
 
 import json

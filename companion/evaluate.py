@@ -1,7 +1,7 @@
 """Evaluate both approaches with code graders and one MLflow trace per attempt.
 
-    uv run python -m companion.evaluate                         the full comparison
-    uv run python -m companion.evaluate --mode agent --limit 4  the agent on the first four cases
+    uv run --locked python -m companion.evaluate                         the full comparison
+    uv run --locked python -m companion.evaluate --mode agent --limit 4  the agent on the first four cases
 """
 
 import argparse
@@ -322,13 +322,14 @@ def log_to_mlflow(mlflow, name: str, summary: dict, rows: list[dict]) -> None:
 
 async def main(argv: list[str] | None = None) -> dict:
     """Run the selected comparison or rescore stored answers without starting a model."""
-    parser = argparse.ArgumentParser()
-    parser.add_argument("--mode", choices=["agent", "baseline", "both"], default="both")
-    parser.add_argument("--k", type=int, default=3)
-    parser.add_argument("--limit", type=int)
-    parser.add_argument("--regrade", action="store_true", help="rescore stored candidates without modifying them")
-    parser.add_argument("--rows", type=Path, help="input JSONL for --regrade")
-    parser.add_argument("--fresh", action="store_true", help="start a new experiment without deleting old results")
+    parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
+    parser.add_argument("--mode", choices=["agent", "baseline", "both"], default="both",
+                        help="Approach to run (default: both)")
+    parser.add_argument("--k", type=int, default=3, help="Attempts per case (default: 3)")
+    parser.add_argument("--limit", type=int, help="Use only the first cases, for example 4")
+    parser.add_argument("--regrade", action="store_true", help="Score the saved answers again, without a model")
+    parser.add_argument("--rows", type=Path, help="File with the saved answers for --regrade")
+    parser.add_argument("--fresh", action="store_true", help="Start again in a new folder and keep the old results")
     args = parser.parse_args(argv)
     # Reject incompatible flags before creating any experiment files.
     if args.k < 1 or (args.limit is not None and args.limit < 1):
@@ -375,13 +376,13 @@ async def main(argv: list[str] | None = None) -> dict:
         report[name] = summarize(selected, args.k)
         selected_rows[name] = selected
         print(table(name, report[name]))
-        print(f"           displayed {report[name]['displayed']}, of which {report[name]['displayed_failing']} fail a check. "
+        print(f"           Shown {report[name]['displayed']}, of which {report[name]['displayed_failing']} fail a check. "
               f"Withheld {report[name]['withheld_passing']} that pass every check.")
-        # The earlier cases guided changes to the system. Only the later ones test it on new requests.
+        # The earlier cases guided changes to the system. Only the new cases test it on new requests.
         held_out = [r for r in selected if r["case"] >= FIRST_HELD_OUT]
         if held_out:
             report[name]["held_out"] = summarize(held_out, args.k)
-            print(table("  held out", report[name]["held_out"]))
+            print(table(" new cases", report[name]["held_out"]))
         if "verifier_decisions" in report[name]:
             print(f"Verifier rejected {report[name]['verifier_rejection_rate']:.1%} "
                   f"of {report[name]['verifier_decisions']} decisions.")

@@ -1,6 +1,6 @@
 """Measure lecture search against the slides that answer each question.
 
-    uv run python -m companion.retrieval_eval
+    uv run --locked python -m companion.retrieval_eval
 
 The saved bank questions guided the search settings. The evaluation cases are the held-out check.
 """

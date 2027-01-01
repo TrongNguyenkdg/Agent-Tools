@@ -1,9 +1,9 @@
 """An LLM judge for answerability and correctness, checked against our own labels.
 
-    uv run python -m companion.judge sample         create the blind labelling sheet
-    uv run python -m companion.judge check          run the judge and verifier on the same pairs
-    uv run python -m companion.judge score          compare the judge with the completed sheet
-    uv run python -m companion.judge rows PATH      judge the questions from a lecture evaluation
+    uv run --locked python -m companion.judge sample         create the blind labelling sheet
+    uv run --locked python -m companion.judge check          run the judge and verifier on the same pairs
+    uv run --locked python -m companion.judge score          compare the judge with the completed sheet
+    uv run --locked python -m companion.judge rows PATH      judge the questions from a lecture evaluation
 
 The judge never changes a pass or a fail. We report its scores together with how often it agrees with our labels.
 """
@@ -210,7 +210,7 @@ def judge_rows(path: Path, client) -> dict:
 def main() -> None:
     parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     parser.add_argument("command", choices=["sample", "check", "score", "rows"])
-    parser.add_argument("path", type=Path, nargs="?", help="evaluation rows for the rows command")
+    parser.add_argument("path", type=Path, nargs="?", help="Saved rows of an evaluation, for the rows command")
     args = parser.parse_args()
     if (args.command == "rows") != (args.path is not None):
         parser.error("Give a path with the rows command only.")

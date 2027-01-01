@@ -33,7 +33,7 @@ def summarize(rows: list[dict]) -> dict:
 
 def main() -> None:
     parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
-    parser.add_argument("path", type=Path, help="rows from a lecture evaluation")
+    parser.add_argument("path", type=Path, help="Saved rows of an evaluation")
     path = parser.parse_args().path
     rows = [row for row in finished_runs(path).values() if row["approach"] == "baseline"]
     slides, client = lecture_sections(), get_client()
